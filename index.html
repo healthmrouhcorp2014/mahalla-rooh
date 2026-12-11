@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a73e8">
-<title>وحدة طب الأسرة بمحلة روح</title>
+<title>منظومة ملفات طب الأسرة بوحدة محلة روح</title>
 <style>
 :root{--blue:#1a73e8;--green:#188038;--red:#d93025;--gray:#5f6368;--bg:#f1f3f4;--line:#dadce0;--org:#e37400}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -32,6 +32,17 @@ nav button{flex:1;border:0;background:none;padding:10px 0;font-size:13px;color:v
 nav button b{display:block;font-size:22px}nav button.on{color:var(--blue);font-weight:700}
 #ov{position:fixed;inset:0;background:var(--bg);z-index:10;overflow:auto;padding-bottom:30px}
 #toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#202124;color:#fff;padding:10px 18px;border-radius:20px;z-index:20;font-size:15px}
+.hdr{background:#fff;border-bottom:3px solid var(--blue);padding:8px 10px 0}
+.hr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#202124}
+.hr .a{text-align:start}.hr .b{text-align:end}
+.hl{display:flex;gap:8px;justify-content:center}.hl img{height:46px;width:auto}
+.ttl{background:var(--blue);color:#fff;text-align:center;font-weight:700;font-size:16px;padding:10px 8px;margin:8px -10px 0}
+.tw{overflow-x:auto;background:#fff;border-radius:12px;box-shadow:0 1px 3px #0002}
+table{border-collapse:collapse;width:100%;min-width:880px;font-size:14px}
+th{background:#e8f0fe;color:#174ea6;padding:10px 8px;text-align:center;position:sticky;top:0;white-space:nowrap}
+td{padding:9px 8px;border-top:1px solid var(--line);text-align:center}
+tr.r{cursor:pointer}tr.r:active{background:#f1f3f4}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 pre{white-space:pre-wrap;font-size:13px;background:#fff;padding:10px;border-radius:10px;max-height:240px;overflow:auto}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -40,20 +51,21 @@ pre{white-space:pre-wrap;font-size:13px;background:#fff;padding:10px;border-radi
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
-<div id="login" class="wrap" hidden>
-  <div class="card" style="margin-top:60px">
-    <h1>وحدة طب الأسرة بمحلة روح</h1><p class="sm">سجّل الدخول للمتابعة</p>
-    <label>الإيميل</label><input id="em" type="email" autocomplete="username">
-    <label>الباسورد</label><input id="pw" type="password" autocomplete="current-password">
+<div id="login" hidden>
+  <div class="hd"></div>
+  <div class="wrap"><div class="card" style="margin-top:24px">
+    <h3 style="margin-top:0">تسجيل الدخول</h3>
+    <label>البريد الإلكتروني</label><input id="em" type="email" autocomplete="username">
+    <label>كلمة المرور</label><input id="pw" type="password" autocomplete="current-password">
     <p id="lerr" style="color:var(--red)"></p>
     <button class="btn" onclick="login()">دخول</button>
-  </div>
+  </div></div>
 </div>
 <div id="app" hidden>
-  <div class="top"><h1>وحدة طب الأسرة بمحلة روح</h1></div>
+  <div class="hd"></div>
   <div id="v" class="wrap"></div>
   <nav>
-    <button data-t="q" onclick="nav('q')"><b>🔍</b>استعلام</button>
+    <button data-t="q" onclick="nav('q')"><b>🔍</b>استلام الملفات</button>
     <button data-t="u" onclick="nav('u')"><b>➕</b>إضافة وتحديث</button>
     <button data-t="m" onclick="nav('m')"><b>⚙️</b>المزيد</button>
   </nav>
@@ -69,7 +81,7 @@ const firebaseConfig = {
   messagingSenderId: "671214442724",
   appId: "1:671214442724:web:2e73b79642a56965c534f1"
 };
-// الإيميلات اللي ليها الاستيراد والتصدير
+// البريد المسموح له برفع البيانات وتنزيلها
 const ADMINS = ["health.m.rouh.corp.2014@gmail.com"];
 // =============================================
 firebase.initializeApp(firebaseConfig);
@@ -98,12 +110,20 @@ function parseNid(n){
   return {gender:(+n[12])%2 ? 'ذكر' : 'أنثى', age:Math.floor((Date.now()-dt)/31557600000)};
 }
 const tokensOf = names => { const T = new Set(); names.forEach(n => norm(n).split(' ').forEach(w => { for(let i=2;i<=w.length;i++) T.add(w.slice(0,i)); })); return [...T]; };
-function derive(d){ d.tokens = tokensOf([d.headName, ...(d.members||[]).map(m=>m.name)]); d.nids = (d.members||[]).map(m=>m.nid).filter(Boolean); }
+function derive(d){
+  const ms = d.members||[];
+  d.tokens = tokensOf([d.headName, ...ms.map(m=>m.name)]);
+  d.nids = ms.map(m=>m.nid).filter(Boolean);
+  d.phones = [...new Set([d.headPhone, ...ms.map(m=>m.phone)].filter(Boolean))];
+  d.vmonths = [...new Set(ms.map(m=>last(m.visits).slice(0,7)).filter(Boolean))];
+}
 const blank = () => ({id:uid(),no:0,name:'',role:'',roleOther:'',nid:'',phone:'',visits:[],exams:[],diseases:[],cvisits:[]});
+const HDR = () => `<div class="hdr"><div class="hr"><div class="a">مديرية الشئون الصحية بالغربية</div><div class="hl"><img src="moh.png" alt="" onerror="this.remove()"><img src="gharbia.png" alt="" onerror="this.remove()"><img src="phc.png" alt="" onerror="this.remove()"></div><div class="b">الإدارة الصحية بطنطا ثان</div></div><div class="ttl">منظومة ملفات طب الأسرة بوحدة محلة روح</div></div>`;
+document.querySelectorAll('.hd').forEach(e => e.innerHTML = HDR());
 const roleName = m => m.role==='أخرى' ? (m.roleOther||'أخرى') : (m.role||'—');
 
 // ===== الدخول =====
-function login(){ auth.signInWithEmailAndPassword($('#em').value.trim(), $('#pw').value).catch(()=>$('#lerr').textContent='الإيميل أو الباسورد غلط'); }
+function login(){ auth.signInWithEmailAndPassword($('#em').value.trim(), $('#pw').value).catch(()=>$('#lerr').textContent='البريد الإلكتروني أو كلمة المرور غير صحيحة'); }
 auth.onAuthStateChanged(u => { $('#login').hidden = !!u; $('#app').hidden = !u; if(u) nav('q'); });
 
 // ===== قاعدة البيانات =====
@@ -128,24 +148,81 @@ async function search(q){
 
 // ===== التبويبات =====
 function nav(t){ tab = t; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t===t)); ({q:viewQuery,u:viewUpdate,m:viewMore})[t](); window.scrollTo(0,0); }
-const searchBox = mode => `<input id="sq" placeholder="ابحث برقم الملف أو الاسم أو الرقم القومي" oninput="runSearch('${mode}')"><div id="res"></div>`;
+const searchBox = mode => `<input id="sq" placeholder="ابحث برقم الملف أو الاسم أو الرقم القومي لفتح ملف" oninput="runSearch('${mode}')"><div id="res"></div>`;
 let tmr;
 function runSearch(mode){
   clearTimeout(tmr);
   tmr = setTimeout(async () => {
     const q = $('#sq').value, el = $('#res'); if(!q.trim()){ el.innerHTML=''; return; }
-    el.innerHTML = '<p class="sm">جاري البحث…</p>';
-    try{ const rs = await search(q); el.innerHTML = rs.length ? rs.map(r => card(r,mode)).join('') : '<p class="sm">مفيش نتايج</p>'; }
+    el.innerHTML = '<p class="sm">جارٍ البحث…</p>';
+    try{ const rs = await search(q); el.innerHTML = rs.length ? rs.map(r => card(r,mode)).join('') : '<p class="sm">لا توجد بيانات لهذا البحث.</p>'; }
     catch(e){ el.innerHTML = '<p class="sm">خطأ: '+esc(e.message)+'</p>'; }
   }, 400);
 }
 function card(r, mode){
   const inc = r.members.length < (r.memberCount||1);
   return `<div class="card click" onclick="openFam('${r.id}','${mode}')"><span class="tag ${r.type==='int'?'':'ext'}">${r.type==='int'?'داخلي':'خارجي'}</span> <b>#${r.no}</b> ${esc(r.headName)}
-  <div class="sm">${r.members.length} فرد مسجل${r.memberCount?' من '+r.memberCount:''} ${inc?'<span class="tag warn">بيانات الأفراد ناقصة</span>':''}</div></div>`;
+  <div class="sm">${r.members.length} فرد مسجل${r.memberCount?' من '+r.memberCount:''} ${inc?'<span class="tag warn">بيانات الأفراد غير مكتملة</span>':''}</div></div>`;
 }
 async function openFam(id, mode){ try{ F = await loadFam(id); mode==='edit' ? viewEdit() : viewFam(); window.scrollTo(0,0); }catch(e){ toast(e.message); } }
-function viewQuery(){ V.innerHTML = searchBox('view'); }
+let Q = {v:{}, html:''};
+function viewQuery(){
+  const v = Q.v;
+  V.innerHTML = `<div class="card"><h3 style="margin-top:0">استلام الملفات الطبية</h3>
+  <label>رقم الملف العائلي</label><input id="q_no" inputmode="numeric" value="${esc(v.no||'')}">
+  <label>الرقم القومي</label><input id="q_nid" inputmode="numeric" maxlength="14" value="${esc(v.nid||'')}">
+  <label>اسم أحد أفراد الأسرة</label><input id="q_name" value="${esc(v.name||'')}">
+  <label>رقم هاتف أحد أفراد الأسرة</label><input id="q_ph" inputmode="tel" value="${esc(v.phone||'')}">
+  <label>تاريخ آخر زيارة: من</label><input id="q_from" type="date" value="${v.from||''}">
+  <label>إلى</label><input id="q_to" type="date" value="${v.to||''}">
+  <button class="btn" onclick="runQuery()">بحث</button>
+  <button class="btn gr" onclick="Q={v:{},html:''};viewQuery()">مسح الحقول</button></div>
+  <div id="res">${Q.html}</div>`;
+}
+const monthsBetween = (a,b) => { const o=[]; let [y,m]=a.slice(0,7).split('-').map(Number); const [y2,m2]=b.slice(0,7).split('-').map(Number); while((y<y2||(y===y2&&m<=m2))&&o.length<600){ o.push(y+'-'+String(m).padStart(2,'0')); if(++m>12){m=1;y++;} } return o; };
+async function advSearch(c){
+  const col = db.collection('families'); let docs = [];
+  const words = norm(c.name).split(' ').filter(w=>w.length>=2);
+  if(c.no){ const n = parseInt(c.no); docs = (await Promise.all(['D-','K-'].map(p => col.doc(p+n).get()))).filter(s=>s.exists); }
+  else if(c.nid){ docs = (await col.where('nids','array-contains',c.nid).limit(50).get()).docs; }
+  else if(words.length){ const key = words.reduce((a,b)=>b.length>a.length?b:a); docs = (await col.where('tokens','array-contains',key).limit(300).get()).docs; }
+  else if(c.phone){ docs = (await col.where('phones','array-contains',c.phone).limit(300).get()).docs; }
+  else {
+    const ms = monthsBetween(c.from || '2015-01', c.to || today()), seen = new Set();
+    for(let i=0;i<ms.length;i+=30){ (await col.where('vmonths','array-contains-any',ms.slice(i,i+30)).limit(500).get()).docs.forEach(d => { if(!seen.has(d.id)){ seen.add(d.id); docs.push(d); } }); }
+  }
+  const rows = [], memberLevel = c.nid || c.phone || c.from || c.to;
+  const nameOk = s => !words.length || words.every(w => norm(s).split(' ').some(t => t.startsWith(w)));
+  docs.forEach(d => {
+    const f = d.data(), ms = f.members||[], base = {fid:d.id, type:f.type, fno:f.no};
+    if(!ms.length){
+      if(!memberLevel && nameOk(f.headName)) rows.push({...base, mno:'—', nid:'', name:f.headName, phone:f.headPhone||'', own:false, lv:'', le:'', lc:'', inc:true});
+      return;
+    }
+    ms.forEach(m => {
+      const lv = last(m.visits);
+      if(c.nid && m.nid!==c.nid) return;
+      if(!nameOk(m.name)) return;
+      if(c.phone && !(m.phone===c.phone || (!m.phone && f.headPhone===c.phone))) return;
+      if((c.from||c.to) && (!lv || (c.from && lv<c.from) || (c.to && lv>c.to))) return;
+      rows.push({...base, mno:m.no, nid:m.nid||'', name:m.name, phone:m.phone||f.headPhone||'', own:!!m.phone, lv, le:last(m.exams), lc:last(m.cvisits), inc:false});
+    });
+  });
+  return rows.sort((a,b) => (a.type===b.type ? a.fno-b.fno : a.type==='int'?-1:1) || (a.mno-b.mno));
+}
+async function runQuery(){
+  const g = id => en($('#'+id).value).trim();
+  const c = {no:g('q_no'), nid:g('q_nid'), name:g('q_name'), phone:g('q_ph'), from:$('#q_from').value, to:$('#q_to').value};
+  Q.v = c; const el = $('#res');
+  if(!c.no && !c.nid && !c.name && !c.phone && !c.from && !c.to){ el.innerHTML = '<p class="sm">يرجى إدخال معيار واحد على الأقل للبحث.</p>'; return; }
+  el.innerHTML = '<p class="sm">جارٍ البحث…</p>';
+  try{
+    const rows = await advSearch(c), shown = rows.slice(0,200);
+    Q.html = rows.length ? `<p class="sm">عدد النتائج: ${rows.length}${rows.length>200?' (يُعرض أول 200)':''}</p><div class="tw"><table><thead><tr><th>رقم الملف العائلي</th><th>رقم الملف الفردي</th><th>الرقم القومي</th><th>الاسم رباعي</th><th>رقم الهاتف</th><th>تاريخ آخر زيارة</th><th>تاريخ آخر فحص شامل</th><th>تاريخ آخر زيارة لمبادرة الأمراض المزمنة</th></tr></thead><tbody>${
+      shown.map(r => `<tr class="r" onclick="openFam('${r.fid}','view')"><td><span class="tag ${r.type==='int'?'':'ext'}">${r.type==='int'?'داخلي':'خارجي'}</span> ${r.fno}</td><td>${r.mno}</td><td>${esc(r.nid||'—')}${r.inc?'<br><span class="tag warn">بيانات الأفراد غير مكتملة</span>':''}</td><td>${esc(r.name)}</td><td>${esc(r.phone||'—')}${r.phone&&!r.own&&!r.inc?'<br><span class="sm">(رب الأسرة)</span>':''}</td><td>${fmt(r.lv)}</td><td>${fmt(r.le)}</td><td>${fmt(r.lc)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="sm">لا توجد بيانات لهذا البحث.</p>';
+    el.innerHTML = Q.html;
+  }catch(e){ el.innerHTML = '<p class="sm">حدث خطأ: '+esc(e.message)+'</p>'; }
+}
 function viewUpdate(){
   V.innerHTML = `<button class="btn g" onclick="newFam('int')">＋ إضافة ملف عائلي داخلي</button>
   <button class="btn g" onclick="newFam('ext')">＋ إضافة ملف خارجي (مريض)</button>
@@ -156,7 +233,7 @@ function viewUpdate(){
 const od = d => !d ? '<span class="tag warn">لم يُسجل</span>' : days(d)>365 ? '<span class="tag warn">متأخر</span>' : '';
 function memSum(m){
   const g = parseNid(m.nid), lv = last(m.visits), le = last(m.exams), lc = last(m.cvisits);
-  return `<div class="mem"><b>${esc(m.name)}</b> <span class="tag">${esc(roleName(m))}</span> ${g?`<span class="tag">${g.gender} · ${g.age} سنة</span>`:'<span class="tag warn">الرقم القومي ناقص</span>'}
+  return `<div class="mem"><b>${esc(m.name)}</b> <span class="tag">${esc(roleName(m))}</span> ${g?`<span class="tag">${g.gender} · ${g.age} سنة</span>`:'<span class="tag warn">الرقم القومي غير مكتمل</span>'}
   <div class="sm">الرقم القومي: ${esc(m.nid||'—')}${m.phone?' · 📞 '+esc(m.phone):''}</div>
   <div class="sm">آخر زيارة: ${fmt(lv)} ${od(lv)}</div><div class="sm">آخر فحص شامل: ${fmt(le)} ${od(le)}</div>
   ${(m.diseases||[]).length ? `<div class="sm">${m.diseases.map(d=>`<span class="tag red">${esc(d.name==='ضغط + سكر'||!NEEDTXT.includes(d.name)?d.name:d.name+(d.detail?': '+d.detail:''))} (${d.kind||''}${d.date?' '+fmt(d.date):''})</span>`).join(' ')}</div><div class="sm">آخر زيارة لمبادرة الأمراض المزمنة: ${fmt(lc)}</div>` : ''}</div>`;
@@ -166,10 +243,10 @@ function viewFam(){
   V.innerHTML = `<button class="btn gr s" onclick="nav(tab)">→ رجوع</button>
   <div class="card"><span class="tag ${f.type==='int'?'':'ext'}">${f.type==='int'?'ملف داخلي':'ملف خارجي'}</span> <h2 style="margin:6px 0">#${f.no} ${esc(f.headName)}</h2>
   <div class="sm">تاريخ الإنشاء: ${fmt(f.created)}</div>
-  ${f.headPhone?`<div class="sm">موبايل رب الأسرة: <a href="tel:${esc(f.headPhone)}">${esc(f.headPhone)}</a></div>`:''}
+  ${f.headPhone?`<div class="sm">رقم هاتف رب الأسرة: <a href="tel:${esc(f.headPhone)}">${esc(f.headPhone)}</a></div>`:''}
   <div class="sm">عدد الأفراد: ${f.memberCount||'—'} · المسجل: ${f.members.length}</div>
   <button class="btn" onclick="viewEdit()">✏️ تعديل الملف</button></div>
-  ${f.members.length ? f.members.map(memSum).join('') : '<p class="sm">لا يوجد أفراد مسجلين بعد.</p>'}`;
+  ${f.members.length ? f.members.map(memSum).join('') : '<p class="sm">لا توجد بيانات أفراد مسجلة بعد.</p>'}`;
 }
 
 // ===== إضافة / تعديل ملف =====
@@ -186,20 +263,20 @@ function viewEdit(){
   <label>رقم الملف ${ext?'الخارجي':'العائلي'}</label><input id="fno" inputmode="numeric" value="${f.no}" ${f.id?'readonly':''}>
   <label>تاريخ إنشاء الملف</label><input id="cd" type="date" value="${f.created||''}">
   <label>${ext?'اسم المريض بالكامل':'اسم رب الأسرة بالكامل'}</label><input id="hn" value="${esc(f.headName)}">
-  ${ext?'':`<label>موبايل رب الأسرة (ينوب عن الأسرة كلها)</label><input id="hp" inputmode="tel" value="${esc(f.headPhone||'')}">
+  ${ext?'':`<label>رقم هاتف رب الأسرة (ينوب عن الأسرة كلها)</label><input id="hp" inputmode="tel" value="${esc(f.headPhone||'')}">
   <label>عدد أفراد الأسرة</label><input id="cnt" inputmode="numeric" value="${f.memberCount||''}">`}
   <button class="btn" onclick="saveInfo()">${f.id?'حفظ البيانات':'إنشاء الملف'}</button></div>
   ${f.id ? `<h4>الأفراد</h4>
-  ${f.members.map((m,i)=>`<div class="mem" onclick="openMember(${i})"><b>${esc(m.name)}</b> <span class="tag">${esc(roleName(m))}</span>${m.nid?'':' <span class="tag warn">الرقم القومي ناقص</span>'}<div class="sm">اضغط للتعديل ✏️</div></div>`).join('')}
+  ${f.members.map((m,i)=>`<div class="mem" onclick="openMember(${i})"><b>${esc(m.name)}</b> <span class="tag">${esc(roleName(m))}</span>${m.nid?'':' <span class="tag warn">الرقم القومي غير مكتمل</span>'}<div class="sm">اضغط للتعديل ✏️</div></div>`).join('')}
   ${Array.from({length:ph}).map(()=>`<div class="mem plus" onclick="openMember(-1)">＋</div>`).join('')}
   <button class="btn g" onclick="openMember(-1)">＋ إضافة فرد</button>
-  <button class="btn r" onclick="delFam()">🗑 حذف الملف كله</button>` : ''}`;
+  <button class="btn r" onclick="delFam()">🗑 حذف الملف بالكامل</button>` : ''}`;
 }
 async function saveInfo(){
   const f = F, g = id => { const e = document.getElementById(id); return e ? en(e.value).trim() : ''; };
   const name = g('hn'), no = parseInt(g('fno')), ph = g('hp'), cr = g('cd'), cnt = f.type==='ext' ? 1 : (parseInt(g('cnt'))||0);
-  if(!name || !no) return toast('اكتب رقم الملف والاسم');
-  if(ph && !/^01\d{9}$/.test(ph)) return toast('رقم الموبايل غير صحيح');
+  if(!name || !no) return toast('يرجى كتابة رقم الملف والاسم');
+  if(ph && !/^01\d{9}$/.test(ph)) return toast('رقم الهاتف غير صحيح');
   try{
     if(!f.id){
       const id = (f.type==='int'?'D-':'K-') + no, ref = db.collection('families').doc(id), cref = db.doc('meta/counters');
@@ -212,10 +289,10 @@ async function saveInfo(){
       F = await loadFam(id);
     } else F = await txFam(f.id, d => { d.headName=name; d.headPhone=ph; d.created=cr; d.memberCount=cnt; });
     toast('تم الحفظ ✅'); viewEdit();
-  }catch(e){ toast(e==='dup' ? 'رقم الملف ده موجود قبل كده' : 'تعذر الحفظ: '+(e.message||e)); }
+  }catch(e){ toast(e==='dup' ? 'رقم الملف مسجل من قبل' : 'تعذر الحفظ: '+(e.message||e)); }
 }
 async function delFam(){
-  if(!confirm('هتحذف الملف وكل أفراده نهائيًا. متأكد؟')) return;
+  if(!confirm('سيتم حذف الملف وجميع أفراده نهائيًا. هل أنت متأكد؟')) return;
   await db.collection('families').doc(F.id).delete(); toast('تم الحذف'); nav(tab);
 }
 
@@ -227,23 +304,23 @@ function openMember(i){
 }
 function closeMember(){ $('#ov').hidden = true; $('#ov').innerHTML = ''; }
 function logHTML(k, title, btn, note){
-  return `<h4>${title}</h4>` + (M[k].length ? M[k].map((x,i) => `<div class="lg"><input type="date" value="${x.d||''}" onchange="M.${k}[${i}].d=this.value">${note?`<input placeholder="ملاحظة" value="${esc(x.note||'')}" oninput="M.${k}[${i}].note=this.value">`:''}<button class="ic" onclick="M.${k}.splice(${i},1);paintM()">🗑</button></div>`).join('') : '<p class="sm">لا يوجد</p>')
+  return `<h4>${title}</h4>` + (M[k].length ? M[k].map((x,i) => `<div class="lg"><input type="date" value="${x.d||''}" onchange="M.${k}[${i}].d=this.value">${note?`<input placeholder="ملاحظة" value="${esc(x.note||'')}" oninput="M.${k}[${i}].note=this.value">`:''}<button class="ic" onclick="M.${k}.splice(${i},1);paintM()">🗑</button></div>`).join('') : '<p class="sm">لا توجد بيانات</p>')
     + `<button class="btn g s" onclick="M.${k}.push({d:today(),note:'',by:auth.currentUser.email});paintM()">${btn}</button>`;
 }
 function paintM(){
   const g = parseNid(M.nid), ext = F.type==='ext';
-  $('#ov').innerHTML = `<div class="top"><button class="btn gr s" style="margin:0" onclick="closeMember()">✕</button><h1>${M.name?esc(M.name):'فرد جديد'}</h1></div><div class="wrap">
+  $('#ov').innerHTML = HDR() + `<div class="top"><button class="btn gr s" style="margin:0" onclick="closeMember()">✕</button><h1>${M.name?esc(M.name):'فرد جديد'}</h1></div><div class="wrap">
   <div class="card"><label>الاسم</label><input value="${esc(M.name)}" oninput="M.name=this.value">
   ${ext?'':`<label>الدور في الأسرة</label><select onchange="M.role=this.value;paintM()"><option value="">اختر…</option>${ROLES.map(r=>`<option ${M.role===r?'selected':''}>${r}</option>`).join('')}</select>
   ${M.role==='أخرى'?`<input placeholder="اكتب الدور" value="${esc(M.roleOther)}" oninput="M.roleOther=this.value">`:''}`}
   <label>الرقم القومي (إجباري)</label><input inputmode="numeric" maxlength="14" value="${esc(M.nid)}" oninput="this.value=en(this.value);M.nid=this.value;$('#ni').textContent=(parseNid(M.nid)?(parseNid(M.nid).gender+' · '+parseNid(M.nid).age+' سنة'):'')">
   <div class="sm" id="ni">${g?g.gender+' · '+g.age+' سنة':''}</div>
-  <label>الموبايل (اختياري — لو فاضي يُعتمد موبايل رب الأسرة)</label><input inputmode="tel" value="${esc(M.phone)}" oninput="this.value=en(this.value);M.phone=this.value"></div>
+  <label>رقم الهاتف (اختياري — وعند تركه فارغًا يُعتمد رقم هاتف رب الأسرة)</label><input inputmode="tel" value="${esc(M.phone)}" oninput="this.value=en(this.value);M.phone=this.value"></div>
   <div class="card">${logHTML('visits','🗓 سجل الزيارات','＋ زيارة',true)}${logHTML('exams','🩺 سجل الفحص الشامل','＋ فحص شامل',true)}</div>
   <div class="card"><h4 style="margin-top:0">🫀 الأمراض المزمنة</h4>
   ${M.diseases.length ? M.diseases.map((d,i)=>`<div style="border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px"><div class="lg"><select onchange="M.diseases[${i}].name=this.value;paintM()">${DIS.map(x=>`<option ${d.name===x?'selected':''}>${x}</option>`).join('')}</select><button class="ic" onclick="M.diseases.splice(${i},1);paintM()">🗑</button></div>
   ${NEEDTXT.includes(d.name)?`<input placeholder="اكتب التفاصيل" value="${esc(d.detail||'')}" oninput="M.diseases[${i}].detail=this.value">`:''}
-  <div class="lg"><select onchange="M.diseases[${i}].kind=this.value"><option ${d.kind==='مزمن'?'selected':''}>مزمن</option><option ${d.kind==='مكتشف'?'selected':''}>مكتشف</option></select><input type="date" value="${d.date||''}" onchange="M.diseases[${i}].date=this.value"></div></div>`).join('') : '<p class="sm">لا يوجد</p>'}
+  <div class="lg"><select onchange="M.diseases[${i}].kind=this.value"><option ${d.kind==='مزمن'?'selected':''}>مزمن</option><option ${d.kind==='مكتشف'?'selected':''}>مكتشف</option></select><input type="date" value="${d.date||''}" onchange="M.diseases[${i}].date=this.value"></div></div>`).join('') : '<p class="sm">لا توجد بيانات</p>'}
   <button class="btn g s" onclick="M.diseases.push({name:'ضغط',kind:'مكتشف',date:today(),detail:''});paintM()">＋ إضافة مرض</button>
   ${logHTML('cvisits','📅 زيارات مبادرة الأمراض المزمنة','＋ زيارة مبادرة',false)}</div>
   <button class="btn" onclick="saveMember()">💾 حفظ</button>
@@ -251,14 +328,14 @@ function paintM(){
 }
 async function saveMember(){
   const m = M, ext = F.type==='ext';
-  if(!m.name.trim()) return toast('اكتب الاسم');
-  if(!ext){ if(!m.role) return toast('اختر الدور'); if(m.role==='أخرى' && !m.roleOther.trim()) return toast('اكتب الدور'); }
-  if(!parseNid(m.nid)) return toast('الرقم القومي غير صحيح (14 رقم)');
-  if(m.phone && !/^01\d{9}$/.test(m.phone)) return toast('رقم الموبايل غير صحيح');
+  if(!m.name.trim()) return toast('يرجى كتابة الاسم');
+  if(!ext){ if(!m.role) return toast('يرجى اختيار الدور'); if(m.role==='أخرى' && !m.roleOther.trim()) return toast('يرجى كتابة الدور'); }
+  if(!parseNid(m.nid)) return toast('الرقم القومي غير صحيح (يجب أن يتكون من 14 رقمًا)');
+  if(m.phone && !/^01\d{9}$/.test(m.phone)) return toast('رقم الهاتف غير صحيح');
   try{
     const q = await db.collection('families').where('nids','array-contains',m.nid).limit(5).get();
     const dup = q.docs.some(x => x.id!==F.id || x.data().members.some(y => y.id!==m.id && y.nid===m.nid));
-    if(dup && !confirm('الرقم القومي ده مسجل قبل كده. تكمل الحفظ؟')) return;
+    if(dup && !confirm('هذا الرقم القومي مسجل من قبل. هل تريد متابعة الحفظ؟')) return;
     F = await txFam(F.id, d => {
       const i = d.members.findIndex(x => x.id===m.id);
       if(i<0){ m.no = Math.max(0, ...d.members.map(x=>x.no||0)) + 1; d.members.push(m); d.memberCount = Math.max(d.memberCount||0, d.members.length); } else d.members[i] = m;
@@ -267,42 +344,42 @@ async function saveMember(){
   }catch(e){ toast('تعذر الحفظ: '+(e.message||e)); }
 }
 async function delMember(){
-  if(!confirm('حذف الفرد ده؟')) return;
+  if(!confirm('هل تريد حذف هذا الفرد؟')) return;
   F = await txFam(F.id, d => { d.members = d.members.filter(x => x.id!==M.id); });
   closeMember(); viewEdit();
 }
 
-// ===== المزيد: استيراد وتصدير =====
+// ===== المزيد: نقل البيانات =====
 function viewMore(){
-  V.innerHTML = `<div class="card"><div class="sm">مسجل دخول بـ</div><b>${esc(auth.currentUser.email)}</b><button class="btn gr" onclick="auth.signOut()">تسجيل خروج</button></div>
-  ${isAdmin() ? `<div class="card"><h4 style="margin-top:0">استيراد من الشيتات (للمدير)</h4>
-  <p class="sm">1) قيد الأسر (التابين داخلي وخارجي) — 2) المرضى (بعد قيد الأسر)</p>
-  <button class="btn" onclick="$('#f1').click()">📥 استيراد قيد الأسر</button><input id="f1" type="file" accept=".xlsx" hidden onchange="importFamilies(this)">
-  <button class="btn" onclick="$('#f2').click()">📥 استيراد شيت المرضى</button><input id="f2" type="file" accept=".xlsx" hidden onchange="importPatients(this)">
-  <button class="btn gr" onclick="exportXlsx()">📤 تصدير كل البيانات Excel</button><pre id="log"></pre></div>` : ''}`;
+  V.innerHTML = `<div class="card"><div class="sm">تم تسجيل الدخول بالحساب</div><b>${esc(auth.currentUser.email)}</b><button class="btn gr" onclick="auth.signOut()">تسجيل الخروج</button></div>
+  ${isAdmin() ? `<div class="card"><h4 style="margin-top:0">نقل البيانات من ملفات Excel (للمشرف)</h4>
+  <p class="sm">أولًا: سجل قيد الأسر (تبويبا الداخلي والخارجي). ثانيًا: سجل المرضى (بعد رفع قيد الأسر).</p>
+  <button class="btn" onclick="$('#f1').click()">📥 رفع سجل قيد الأسر</button><input id="f1" type="file" accept=".xlsx" hidden onchange="importFamilies(this)">
+  <button class="btn" onclick="$('#f2').click()">📥 رفع سجل المرضى</button><input id="f2" type="file" accept=".xlsx" hidden onchange="importPatients(this)">
+  <button class="btn gr" onclick="exportXlsx()">📤 تنزيل نسخة Excel من جميع البيانات</button><pre id="log"></pre></div>` : ''}`;
 }
 const log = t => { const e = $('#log'); if(e){ e.textContent += t + '\n'; e.scrollTop = 1e9; } };
 const readWB = async f => XLSX.read(await f.arrayBuffer(), {cellDates:true});
 const isoD = v => v instanceof Date ? new Date(v.getTime()+12*36e5).toISOString().slice(0,10) : '';
 async function importFamilies(inp){
-  const f = inp.files[0]; inp.value=''; if(!f || !confirm('استيراد قيد الأسر؟ (بيضيف الملفات، ومش بيمسح أفراد موجودين)')) return;
+  const f = inp.files[0]; inp.value=''; if(!f || !confirm('هل تريد رفع سجل قيد الأسر؟ (تتم إضافة الملفات دون حذف أي أفراد مسجلين)')) return;
   const wb = await readWB(f), all = [], mx = {int:0, ext:0};
   wb.SheetNames.forEach(n => {
     const type = n.includes('داخلي') ? 'int' : n.includes('خارجي') ? 'ext' : null; if(!type) return;
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1}), s = rows.findIndex(r => String(r[0]||'').includes('رقم الملف')) + 1;
     rows.slice(s).forEach(r => { const no = parseInt(r[0]), nm = String(r[1]||'').trim(); if(no && nm){ all.push({type,no,nm}); mx[type] = Math.max(mx[type], no); } });
   });
-  log('تم قراءة ' + all.length + ' ملف…');
+  log('تمت قراءة ' + all.length + ' ملف…');
   for(let i=0; i<all.length; i+=200){
     const b = db.batch();
     all.slice(i,i+200).forEach(x => b.set(db.collection('families').doc((x.type==='int'?'D-':'K-')+x.no), {type:x.type, no:x.no, headName:x.nm, tokens:firebase.firestore.FieldValue.arrayUnion(...tokensOf([x.nm]))}, {merge:true}));
-    await b.commit(); log('اتحفظ ' + Math.min(i+200, all.length) + ' / ' + all.length);
+    await b.commit(); log('تم حفظ ' + Math.min(i+200, all.length) + ' / ' + all.length);
   }
-  await db.doc('meta/counters').set(mx, {merge:true}); log('✅ خلص الاستيراد. داخلي لحد ' + mx.int + ' / خارجي لحد ' + mx.ext);
+  await db.doc('meta/counters').set(mx, {merge:true}); log('✅ اكتمل الرفع. أعلى رقم داخلي: ' + mx.int + ' / أعلى رقم خارجي: ' + mx.ext);
 }
 const COLS = {7:'ضغط',8:'سكر',9:'ضغط + سكر',10:'أمراض قلب',11:'أمراض صدر',12:'أمراض كلى وجهاز بولي',13:'أمراض كبد',14:'أمراض عصبية وعقلية'};
 async function importPatients(inp){
-  const f = inp.files[0]; inp.value=''; if(!f || !confirm('استيراد المرضى؟ (الملفات اللي مش موجودة في قيد الأسر هتتسجل في القائمة وتتخطّى)')) return;
+  const f = inp.files[0]; inp.value=''; if(!f || !confirm('هل تريد رفع سجل المرضى؟ (الملفات غير الموجودة في قيد الأسر ستُعرض في قائمة للمراجعة)')) return;
   const wb = await readWB(f), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:''}), by = {};
   rows.forEach(r => {
     if(typeof r[0]!=='number' || !r[1] || !r[4]) return;
@@ -324,18 +401,18 @@ async function importPatients(inp){
       ok++; if(ok%25===0) log('تم ' + ok + ' / ' + keys.length);
     }catch(e){ missing.push(k.slice(2)); }
   }
-  log('✅ اتسجل ' + ok + ' ملف.'); if(missing.length) log('⚠️ أرقام ملفات مش موجودة في قيد الأسر الداخلي (راجعها):\n' + missing.join('، '));
+  log('✅ تم تسجيل ' + ok + ' ملف.'); if(missing.length) log('⚠️ أرقام ملفات غير موجودة في قيد الأسر الداخلي (يرجى مراجعتها):\n' + missing.join('، '));
 }
 async function exportXlsx(){
-  log('جاري التجميع…'); const s = await db.collection('families').get(), A = [], P = [];
+  log('جارٍ تجميع البيانات…'); const s = await db.collection('families').get(), A = [], P = [];
   s.forEach(d => { const f = d.data(), t = f.type==='int' ? 'داخلي' : 'خارجي';
-    A.push({'النوع':t,'رقم الملف':f.no,'الاسم':f.headName,'تاريخ الإنشاء':f.created||'','موبايل':f.headPhone||'','عدد الأفراد':f.memberCount||'','المسجل':(f.members||[]).length});
+    A.push({'النوع':t,'رقم الملف':f.no,'الاسم':f.headName,'تاريخ الإنشاء':f.created||'','رقم الهاتف':f.headPhone||'','عدد الأفراد':f.memberCount||'','المسجل':(f.members||[]).length});
     (f.members||[]).forEach(m => { const g = parseNid(m.nid)||{};
-      P.push({'النوع':t,'رقم الملف':f.no,'اسم الأسرة':f.headName,'رقم الفرد':m.no,'الاسم':m.name,'الدور':roleName(m),'الرقم القومي':m.nid||'','النوع (ذكر/أنثى)':g.gender||'','السن':g.age??'','موبايل':m.phone||'','آخر زيارة':last(m.visits),'آخر فحص شامل':last(m.exams),'آخر زيارة مبادرة مزمنة':last(m.cvisits),'الأمراض':(m.diseases||[]).map(x=>x.name+(x.detail?'('+x.detail+')':'')+' - '+x.kind).join(' | ')}); }); });
+      P.push({'النوع':t,'رقم الملف':f.no,'اسم الأسرة':f.headName,'رقم الفرد':m.no,'الاسم':m.name,'الدور':roleName(m),'الرقم القومي':m.nid||'','النوع (ذكر/أنثى)':g.gender||'','السن':g.age??'','رقم الهاتف':m.phone||'','آخر زيارة':last(m.visits),'آخر فحص شامل':last(m.exams),'آخر زيارة لمبادرة الأمراض المزمنة':last(m.cvisits),'الأمراض':(m.diseases||[]).map(x=>x.name+(x.detail?'('+x.detail+')':'')+' - '+x.kind).join(' | ')}); }); });
   const wb = XLSX.utils.book_new(); wb.Workbook = {Views:[{RTL:true}]};
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(A), 'الأسر'); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(P), 'الأفراد');
-  XLSX.writeFile(wb, 'محلة_روح_' + today() + '.xlsx'); log('✅ تم التصدير');
+  XLSX.writeFile(wb, 'محلة_روح_' + today() + '.xlsx'); log('✅ تم تنزيل الملف');
 }
 </script>
 </body>
-  </html>
+</html>
