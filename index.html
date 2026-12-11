@@ -65,7 +65,7 @@ pre{white-space:pre-wrap;font-size:13px;background:#fff;padding:10px;border-radi
   <div class="hd"></div>
   <div id="v" class="wrap"></div>
   <nav>
-    <button data-t="q" onclick="nav('q')"><b>🔍</b>استلام الملفات</button>
+    <button data-t="q" onclick="nav('q')"><b>🔍</b>استعلام الملفات الطبية</button>
     <button data-t="u" onclick="nav('u')"><b>➕</b>إضافة وتحديث</button>
     <button data-t="m" onclick="nav('m')"><b>⚙️</b>المزيد</button>
   </nav>
@@ -168,7 +168,7 @@ async function openFam(id, mode){ try{ F = await loadFam(id); mode==='edit' ? vi
 let Q = {v:{}, html:''};
 function viewQuery(){
   const v = Q.v;
-  V.innerHTML = `<div class="card"><h3 style="margin-top:0">استلام الملفات الطبية</h3>
+  V.innerHTML = `<div class="card"><h3 style="margin-top:0">استعلام الملفات الطبية</h3>
   <label>رقم الملف العائلي</label><input id="q_no" inputmode="numeric" value="${esc(v.no||'')}">
   <label>الرقم القومي</label><input id="q_nid" inputmode="numeric" maxlength="14" value="${esc(v.nid||'')}">
   <label>اسم أحد أفراد الأسرة</label><input id="q_name" value="${esc(v.name||'')}">
@@ -176,7 +176,7 @@ function viewQuery(){
   <label>تاريخ آخر زيارة: من</label><input id="q_from" type="date" value="${v.from||''}">
   <label>إلى</label><input id="q_to" type="date" value="${v.to||''}">
   <button class="btn" onclick="runQuery()">بحث</button>
-  <button class="btn gr" onclick="Q={v:{},html:''};viewQuery()">مسح الحقول</button></div>
+  <button class="btn gr" onclick="Q={v:{},html:''};viewQuery()">مسح حقول البحث</button></div>
   <div id="res">${Q.html}</div>`;
 }
 const monthsBetween = (a,b) => { const o=[]; let [y,m]=a.slice(0,7).split('-').map(Number); const [y2,m2]=b.slice(0,7).split('-').map(Number); while((y<y2||(y===y2&&m<=m2))&&o.length<600){ o.push(y+'-'+String(m).padStart(2,'0')); if(++m>12){m=1;y++;} } return o; };
