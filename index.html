@@ -359,40 +359,43 @@ async function newFam(type){
 }
 function viewEdit(){
   const f = F, ext = f.type==='ext';
-  const ph = f.id ? Math.max(f.members.length ? 0 : 1, (f.memberCount||0) - f.members.length) : 0;
+  const ph = f.id && !ext ? Math.max(f.members.length ? 0 : 1, (f.memberCount||0) - f.members.length) : 0;
   V.innerHTML = `<button class="btn gr s" onclick="nav(tab)">→ رجوع</button>
   <div class="card"><h3 style="margin:0 0 8px">${f.id?'تعديل':'إنشاء'} ملف ${ext?'خارجي':'عائلي داخلي'}</h3>
   <label>رقم الملف ${ext?'الخارجي':'العائلي'} (إجباري)</label><input id="fno" inputmode="numeric" value="${f.no}">
   <label>تاريخ إنشاء الملف (إجباري)</label><input id="cd" type="date" value="${f.created||''}">
   <label>${ext?'اسم المريض بالكامل':'اسم رب الأسرة بالكامل'} (إجباري)</label><input id="hn" value="${esc(f.headName)}">
   <label>${ext?'رقم هاتف المريض':'رقم هاتف رب الأسرة (ينوب عن الأسرة كلها)'} (إجباري)</label><input id="hp" inputmode="tel" maxlength="11" value="${esc(f.headPhone||'')}">
-  ${ext?'':`<label>عدد أفراد الأسرة (إجباري)</label><input id="cnt" inputmode="numeric" value="${f.cntOk ? f.memberCount : ''}">`}
+  ${ext ? `<label>الرقم القومي للمريض (إجباري)</label><input id="pn" inputmode="numeric" maxlength="14" value="${esc((f.members[0]||{}).nid||'')}" oninput="this.value=en(this.value);const x=parseNid(this.value);$('#pni').textContent=x?(x.gender+' · '+x.age+' سنة'):''"><div class="sm" id="pni">${(()=>{const x=parseNid((f.members[0]||{}).nid);return x?x.gender+' · '+x.age+' سنة':''})()}</div><p class="sm">الملف الخارجي لشخص واحد، وعند إضافة فرد آخر يتحول إلى ملف عائلي داخلي.</p>` : `<label>عدد أفراد الأسرة (إجباري)</label><input id="cnt" inputmode="numeric" value="${f.cntOk ? f.memberCount : ''}">`}
   ${f.id ? `<div class="sm">المسجل: ${f.members.length} من ${f.cntOk ? f.memberCount : '—'} ${compTag(isComp(f))}</div>` : ''}
   <button class="btn" onclick="saveInfo()">${f.id?'حفظ البيانات':'إنشاء الملف'}</button></div>
   ${f.id ? `<h4>الأفراد</h4>
   ${f.members.map((m,i)=>`<div class="mem" onclick="openMember(${i})"><b>${esc(m.name)}</b> <span class="tag">${esc(roleName(m))}</span>${m.nid?'':' <span class="tag warn">الرقم القومي غير مكتمل</span>'}<div class="sm">اضغط للتعديل ✏️</div></div>`).join('')}
   ${Array.from({length:ph}).map(()=>`<div class="mem plus" onclick="openMember(-1)">＋</div>`).join('')}
-  <button class="btn g" onclick="openMember(-1)">＋ إضافة فرد</button>
+  ${ext ? (f.members.length ? '<button class="btn g" onclick="convertToInt()">＋ إضافة فرد (يتحول الملف إلى عائلي داخلي)</button>' : '<button class="btn g" onclick="openMember(-1)">＋ إضافة بيانات المريض</button>') : '<button class="btn g" onclick="openMember(-1)">＋ إضافة فرد</button>'}
   <button class="btn r" onclick="delFam()">🗑 حذف الملف بالكامل</button>` : ''}`;
 }
 async function saveInfo(){
   const f = F, ext = f.type==='ext', g = id => { const e = document.getElementById(id); return e ? en(e.value).trim() : ''; };
-  const name = g('hn'), no = parseInt(g('fno')), ph = g('hp'), cr = g('cd');
+  const name = g('hn'), no = parseInt(g('fno')), ph = g('hp'), cr = g('cd'), pn = ext ? g('pn') : '';
   const cnt = ext ? Math.max(1, f.members.length) : (parseInt(g('cnt'))||0);
   if(!no) return toast('يرجى كتابة رقم الملف');
   if(!cr) return toast('يرجى إدخال تاريخ إنشاء الملف');
   if(!name) return toast(ext ? 'يرجى كتابة اسم المريض' : 'يرجى كتابة اسم رب الأسرة');
   if(!/^01\d{9}$/.test(ph)) return toast('رقم الهاتف إجباري ويتكون من 11 رقمًا');
+  if(ext && !parseNid(pn)) return toast('الرقم القومي للمريض إجباري ويتكون من 14 رقمًا صحيحًا');
   if(!ext && cnt < 1) return toast('يرجى كتابة عدد أفراد الأسرة');
   if(!ext && cnt < f.members.length) return toast('عدد الأفراد لا يقل عن عدد المسجلين (' + f.members.length + ')');
   const pre = ext ? 'K-' : 'D-', nid = pre + no, cref = db.doc('meta/counters');
+  const setExt = d => { let m = d.members[0]; if(!m){ m = blank(); m.no = 1; m.role = 'مريض'; d.members.push(m); } m.name = name; m.nid = pn; };
   try{
+    if(ext){ const q = await db.collection('families').where('nids','array-contains',pn).limit(5).get(); if(q.docs.some(x => x.id!==f.id) && !confirm('هذا الرقم القومي مسجل من قبل. هل تريد متابعة الحفظ؟')) return; }
     if(!f.id){
       const ref = db.collection('families').doc(nid);
       await db.runTransaction(async t => {
         if((await t.get(ref)).exists) throw 'dup';
         const c = (await t.get(cref)).data() || {};
-        const nf = {type:f.type, no, headName:name, headPhone:ph, created:cr, memberCount:cnt, cntOk:true, members:[]}; derive(nf); t.set(ref, nf);
+        const nf = {type:f.type, no, headName:name, headPhone:ph, created:cr, memberCount:cnt, cntOk:true, members:[]}; if(ext) setExt(nf); derive(nf); t.set(ref, nf);
         if(no > (c[f.type]||0)) t.set(cref, {[f.type]:no}, {merge:true});
       });
       F = await loadFam(nid);
@@ -402,14 +405,33 @@ async function saveInfo(){
         const s = await t.get(r0); if(!s.exists) throw new Error('الملف غير موجود');
         if((await t.get(r1)).exists) throw 'dup';
         const c = (await t.get(cref)).data() || {};
-        const d = s.data(); d.members = d.members||[]; Object.assign(d, {no, headName:name, headPhone:ph, created:cr, memberCount:cnt, cntOk:true}); derive(d);
+        const d = s.data(); d.members = d.members||[]; Object.assign(d, {no, headName:name, headPhone:ph, created:cr, memberCount:cnt, cntOk:true}); if(ext) setExt(d); derive(d);
         t.set(r1, d); t.delete(r0);
         if(no > (c[f.type]||0)) t.set(cref, {[f.type]:no}, {merge:true});
       });
       F = await loadFam(nid);
-    } else F = await txFam(f.id, d => { d.headName=name; d.headPhone=ph; d.created=cr; d.memberCount=cnt; d.cntOk=true; });
+    } else F = await txFam(f.id, d => { d.headName=name; d.headPhone=ph; d.created=cr; d.memberCount=cnt; d.cntOk=true; if(ext) setExt(d); });
     toast('تم الحفظ ✅'); viewEdit();
   }catch(e){ toast(e==='dup' ? 'رقم الملف مسجل من قبل' : 'تعذر الحفظ: '+(e.message||e)); }
+}
+async function convertToInt(){
+  const f = F; if(!f.id || f.type!=='ext') return;
+  const cn = parseInt(en(prompt('سيتحول هذا الملف إلى ملف عائلي داخلي بترقيم جديد، ويصبح المريض رب الأسرة.\nأدخل عدد أفراد الأسرة (بما فيهم رب الأسرة):', '2') || ''));
+  if(!(cn > f.members.length)) return toast('لم يتم التحويل: يجب أن يزيد عدد الأفراد على عدد المسجلين');
+  const r0 = db.collection('families').doc(f.id), cref = db.doc('meta/counters');
+  try{
+    let nid = '';
+    await db.runTransaction(async t => {
+      const s = await t.get(r0); if(!s.exists) throw new Error('الملف غير موجود');
+      const c = (await t.get(cref)).data() || {}, no = (c.int||0) + 1; nid = 'D-' + no;
+      const r1 = db.collection('families').doc(nid); if((await t.get(r1)).exists) throw new Error('رقم الملف الداخلي التالي مستخدم');
+      const d = s.data(); d.members = d.members||[];
+      d.members.forEach(m => { if(!m.role || m.role==='مريض'){ const g = parseNid(m.nid); m.role = g ? (g.gender==='ذكر' ? 'أب' : 'أم') : ''; } });
+      Object.assign(d, {type:'int', no, memberCount:cn, cntOk:true}); derive(d);
+      t.set(r1, d); t.delete(r0); t.set(cref, {int:no}, {merge:true});
+    });
+    F = await loadFam(nid); toast('تحول الملف إلى ملف عائلي داخلي رقم ' + F.no); viewEdit(); openMember(-1);
+  }catch(e){ toast('تعذر التحويل: ' + (e.message||e)); }
 }
 async function delFam(){
   if(!confirm('سيتم حذف الملف وجميع أفراده نهائيًا. هل أنت متأكد؟')) return;
@@ -557,4 +579,4 @@ async function exportXlsx(){
 }
 </script>
 </body>
-</html>
+  </html>
