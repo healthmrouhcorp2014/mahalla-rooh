@@ -10,18 +10,22 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 body{margin:0;font-family:system-ui,Tahoma,Arial,sans-serif;background:var(--bg);color:#202124;padding-bottom:80px;font-size:16px}
-h1{font-size:19px;margin:0}h4{margin:16px 0 6px}
+h1{font-size:19px;margin:0}h3{font-size:17px;margin:0 0 12px;background:var(--blue);color:#fff;padding:10px 12px;border-radius:8px}h4{margin:16px 0 6px;color:var(--blue)}h2{color:var(--blue)}
 .top{background:var(--blue);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
 .wrap{padding:12px;max-width:640px;margin:auto}
 .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 1px 3px #0002}
 .card.click{cursor:pointer}
-input,select{width:100%;padding:13px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;background:#fff;margin:4px 0 10px}
-label{font-size:14px;color:var(--gray)}
+input,select{width:100%;min-width:0;height:44px;padding:0 12px;border:1px solid #bdc1c6;border-radius:8px;font-size:15px;font-family:inherit;background:#fff;color:#202124;margin:4px 0 12px}
+input:focus,select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px #1a73e833}
+input[type=date]{text-align:right}
+label{display:block;font-size:14px;font-weight:700;color:#3c4043}
+.sec{background:var(--blue);color:#fff;font-weight:700;font-size:17px;padding:11px 14px;border-radius:8px;margin:16px 0 8px}
+.btn.o{background:var(--blue)}
 .btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;font-size:17px;font-weight:700;color:#fff;background:var(--blue);margin:8px 0;font-family:inherit}
 .btn.g{background:var(--green)}.btn.r{background:var(--red)}.btn.gr{background:#e8eaed;color:#3c4043}
 .btn.s{padding:10px;font-size:15px;display:inline-block;width:auto}
 .tag{display:inline-block;background:#e8f0fe;color:var(--blue);border-radius:20px;padding:2px 10px;font-size:13px;margin:2px}
-.tag.ext{background:#fef7e0;color:var(--org)}.tag.warn{background:#fce8e6;color:var(--red)}.tag.red{background:#fce8e6;color:var(--red)}
+.tag.ext{background:#e8f0fe;color:var(--blue)}.tag.warn{background:#fce8e6;color:var(--red)}.tag.red{background:#fce8e6;color:var(--red)}
 .sm{font-size:14px;color:var(--gray);margin:4px 0}
 .mem{border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;background:#fff}
 .plus{border:2px dashed var(--green);color:var(--green);text-align:center;font-size:30px;font-weight:700;cursor:pointer}
@@ -33,13 +37,13 @@ nav button b{display:block;font-size:22px}nav button.on{color:var(--blue);font-w
 #ov{position:fixed;inset:0;background:var(--bg);z-index:10;overflow:auto;padding-bottom:30px}
 #toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#202124;color:#fff;padding:10px 18px;border-radius:20px;z-index:20;font-size:15px}
 .hdr{background:#fff;border-bottom:3px solid var(--blue);padding:8px 10px 0}
-.hr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#202124}
+.hr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;font-size:12px;line-height:1.7;font-weight:700;color:#202124}
 .hr .a{text-align:start}.hr .b{text-align:end}
 .hl{display:flex;gap:8px;justify-content:center}.hl img{height:46px;width:auto}
 .ttl{background:var(--blue);color:#fff;text-align:center;font-weight:700;font-size:16px;padding:10px 8px;margin:8px -10px 0}
 .tw{overflow-x:auto;background:#fff;border-radius:12px;box-shadow:0 1px 3px #0002}
 table{border-collapse:collapse;width:100%;min-width:880px;font-size:14px}
-th{background:#e8f0fe;color:#174ea6;padding:10px 8px;text-align:center;position:sticky;top:0;white-space:nowrap}
+th{background:var(--blue);color:#fff;padding:10px 8px;text-align:center;position:sticky;top:0;white-space:nowrap}
 td{padding:9px 8px;border-top:1px solid var(--line);text-align:center}
 tr.r{cursor:pointer}tr.r:active{background:#f1f3f4}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -81,7 +85,7 @@ const firebaseConfig = {
   messagingSenderId: "671214442724",
   appId: "1:671214442724:web:2e73b79642a56965c534f1"
 };
-// البريد المسموح له برفع البيانات وتنزيلها
+// الإيميلات اللي ليها الاستيراد والتصدير
 const ADMINS = ["health.m.rouh.corp.2014@gmail.com"];
 // =============================================
 firebase.initializeApp(firebaseConfig);
@@ -95,7 +99,7 @@ let F = null, M = null, tab = 'q';
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const en = s => String(s ?? "").replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-const norm = s => en(s).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase().replace(/\s+/g,' ').trim();
+const norm = s => en(s).replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase().replace(/\s+/g,' ').trim();
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 const fmt = d => d ? d.split('-').reverse().join('/') : '—';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
@@ -116,9 +120,11 @@ function derive(d){
   d.nids = ms.map(m=>m.nid).filter(Boolean);
   d.phones = [...new Set([d.headPhone, ...ms.map(m=>m.phone)].filter(Boolean))];
   d.vmonths = [...new Set(ms.map(m=>last(m.visits).slice(0,7)).filter(Boolean))];
+  const lvs = ms.map(m=>last(m.visits)).filter(Boolean).sort();
+  d.oldestVisit = lvs[0] || null; d.newestVisit = lvs[lvs.length-1] || null;
 }
 const blank = () => ({id:uid(),no:0,name:'',role:'',roleOther:'',nid:'',phone:'',visits:[],exams:[],diseases:[],cvisits:[]});
-const HDR = () => `<div class="hdr"><div class="hr"><div class="a">مديرية الشئون الصحية بالغربية</div><div class="hl"><img src="moh.png" alt="" onerror="this.remove()"><img src="gharbia.png" alt="" onerror="this.remove()"><img src="phc.png" alt="" onerror="this.remove()"></div><div class="b">الإدارة الصحية بطنطا ثان</div></div><div class="ttl">منظومة ملفات طب الأسرة بوحدة محلة روح</div></div>`;
+const HDR = () => `<div class="hdr"><div class="hr"><div class="a">مديرية الشئون<br>الصحية بالغربية</div><div class="hl"><img src="moh.png" alt="" onerror="this.remove()"><img src="gharbia.png" alt="" onerror="this.remove()"><img src="phc.png" alt="" onerror="this.remove()"></div><div class="b">الإدارة الصحية<br>بطنطا ثان</div></div><div class="ttl">منظومة ملفات طب الأسرة بوحدة محلة روح</div></div>`;
 document.querySelectorAll('.hd').forEach(e => e.innerHTML = HDR());
 const roleName = m => m.role==='أخرى' ? (m.roleOther||'أخرى') : (m.role||'—');
 
@@ -133,32 +139,8 @@ async function txFam(id, fn){
   await db.runTransaction(async t => { const s = await t.get(ref); if(!s.exists) throw new Error('الملف غير موجود'); const d = s.data(); d.members = d.members||[]; fn(d); derive(d); t.set(ref, d); out = d; });
   return {id, ...out};
 }
-async function search(q){
-  q = en(q).trim(); const col = db.collection('families'); let docs = [];
-  const digits = q.replace(/\D/g,'');
-  if(digits.length===14){ docs = (await col.where('nids','array-contains',digits).limit(20).get()).docs; }
-  else if(/^\d+$/.test(q)){ const n = parseInt(q); docs = (await Promise.all(['D-','K-'].map(p => col.doc(p+n).get()))).filter(s=>s.exists); }
-  else {
-    const ws = norm(q).split(' ').filter(w=>w.length>=2); if(!ws.length) return [];
-    const key = ws.reduce((a,b)=>b.length>a.length?b:a);
-    docs = (await col.where('tokens','array-contains',key).limit(60).get()).docs.filter(d => { const t = d.data().tokens||[]; return ws.every(w => t.includes(w)); });
-  }
-  return docs.map(d => ({id:d.id, ...d.data(), members:d.data().members||[]}));
-}
-
 // ===== التبويبات =====
 function nav(t){ tab = t; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t===t)); ({q:viewQuery,u:viewUpdate,m:viewMore})[t](); window.scrollTo(0,0); }
-const searchBox = mode => `<input id="sq" placeholder="ابحث برقم الملف أو الاسم أو الرقم القومي لفتح ملف" oninput="runSearch('${mode}')"><div id="res"></div>`;
-let tmr;
-function runSearch(mode){
-  clearTimeout(tmr);
-  tmr = setTimeout(async () => {
-    const q = $('#sq').value, el = $('#res'); if(!q.trim()){ el.innerHTML=''; return; }
-    el.innerHTML = '<p class="sm">جارٍ البحث…</p>';
-    try{ const rs = await search(q); el.innerHTML = rs.length ? rs.map(r => card(r,mode)).join('') : '<p class="sm">لا توجد بيانات لهذا البحث.</p>'; }
-    catch(e){ el.innerHTML = '<p class="sm">خطأ: '+esc(e.message)+'</p>'; }
-  }, 400);
-}
 function card(r, mode){
   const inc = r.members.length < (r.memberCount||1);
   return `<div class="card click" onclick="openFam('${r.id}','${mode}')"><span class="tag ${r.type==='int'?'':'ext'}">${r.type==='int'?'داخلي':'خارجي'}</span> <b>#${r.no}</b> ${esc(r.headName)}
@@ -176,13 +158,14 @@ function viewQuery(){
   <label>تاريخ آخر زيارة: من</label><input id="q_from" type="date" value="${v.from||''}">
   <label>إلى</label><input id="q_to" type="date" value="${v.to||''}">
   <button class="btn" onclick="runQuery()">بحث</button>
-  <button class="btn gr" onclick="Q={v:{},html:''};viewQuery()">مسح حقول البحث</button></div>
+  <button class="btn gr" onclick="Q={v:{},html:''};viewQuery()">مسح الحقول</button></div>
   <div id="res">${Q.html}</div>`;
 }
 const monthsBetween = (a,b) => { const o=[]; let [y,m]=a.slice(0,7).split('-').map(Number); const [y2,m2]=b.slice(0,7).split('-').map(Number); while((y<y2||(y===y2&&m<=m2))&&o.length<600){ o.push(y+'-'+String(m).padStart(2,'0')); if(++m>12){m=1;y++;} } return o; };
-async function advSearch(c){
+const wordsOf = n => norm(n).split(' ').filter(w=>w.length>=2);
+async function fetchDocs(c){
   const col = db.collection('families'); let docs = [];
-  const words = norm(c.name).split(' ').filter(w=>w.length>=2);
+  const words = wordsOf(c.name);
   if(c.no){ const n = parseInt(c.no); docs = (await Promise.all(['D-','K-'].map(p => col.doc(p+n).get()))).filter(s=>s.exists); }
   else if(c.nid){ docs = (await col.where('nids','array-contains',c.nid).limit(50).get()).docs; }
   else if(words.length){ const key = words.reduce((a,b)=>b.length>a.length?b:a); docs = (await col.where('tokens','array-contains',key).limit(300).get()).docs; }
@@ -191,6 +174,18 @@ async function advSearch(c){
     const ms = monthsBetween(c.from || '2015-01', c.to || today()), seen = new Set();
     for(let i=0;i<ms.length;i+=30){ (await col.where('vmonths','array-contains-any',ms.slice(i,i+30)).limit(500).get()).docs.forEach(d => { if(!seen.has(d.id)){ seen.add(d.id); docs.push(d); } }); }
   }
+  return docs;
+}
+const mkNameOk = words => s => !words.length || words.every(w => norm(s).split(' ').some(t => t.startsWith(w)));
+async function famSearch(c){
+  const docs = await fetchDocs(c), ok = mkNameOk(wordsOf(c.name));
+  return docs.map(d => ({id:d.id, ...d.data(), members:d.data().members||[]})).filter(r =>
+    (ok(r.headName) || r.members.some(m => ok(m.name))) &&
+    (!c.nid || r.members.some(m => m.nid===c.nid)) &&
+    (!c.phone || (r.phones||[]).includes(c.phone)));
+}
+async function advSearch(c){
+  const docs = await fetchDocs(c), words = wordsOf(c.name);
   const rows = [], memberLevel = c.nid || c.phone || c.from || c.to;
   const nameOk = s => !words.length || words.every(w => norm(s).split(' ').some(t => t.startsWith(w)));
   docs.forEach(d => {
@@ -223,10 +218,66 @@ async function runQuery(){
     el.innerHTML = Q.html;
   }catch(e){ el.innerHTML = '<p class="sm">حدث خطأ: '+esc(e.message)+'</p>'; }
 }
+let U = {v:{}, html:'', i:{lvl:'mem', ty:'all'}, ih:''};
 function viewUpdate(){
-  V.innerHTML = `<button class="btn g" onclick="newFam('int')">＋ إضافة ملف عائلي داخلي</button>
-  <button class="btn g" onclick="newFam('ext')">＋ إضافة ملف خارجي (مريض)</button>
-  <h4>فتح ملف للتعديل أو لإضافة فرد</h4>${searchBox('edit')}`;
+  const v = U.v, i = U.i;
+  V.innerHTML = `<div class="sec">إضافة ملف</div>
+  <div class="card">
+    <button class="btn g" onclick="newFam('int')">＋ إضافة ملف عائلي جديد</button>
+    <button class="btn g" onclick="newFam('ext')">＋ إضافة ملف خارجي</button>
+  </div>
+  <div class="sec">تحديث بيانات الملفات والأفراد</div>
+  <div class="card">
+    <label>رقم الملف العائلي</label><input id="u_no" inputmode="numeric" value="${esc(v.no||'')}">
+    <label>الرقم القومي</label><input id="u_nid" inputmode="numeric" maxlength="14" value="${esc(v.nid||'')}">
+    <label>الاسم</label><input id="u_name" value="${esc(v.name||'')}">
+    <label>رقم الهاتف</label><input id="u_ph" inputmode="tel" value="${esc(v.phone||'')}">
+    <button class="btn" onclick="runUpd()">بحث</button>
+    <button class="btn gr" onclick="U.v={};U.html='';viewUpdate()">مسح الحقول</button>
+    <div id="ures">${U.html}</div>
+  </div>
+  <div class="sec">الملفات غير المفعلة</div>
+  <div class="card">
+    <p class="sm">الملف غير المفعل هو الملف الذي مضى على تاريخ آخر زيارة له أكثر من سنة.</p>
+    <label>المستوى</label><select id="i_lvl"><option value="mem" ${i.lvl==='mem'?'selected':''}>أفراد الأسر</option><option value="fam" ${i.lvl==='fam'?'selected':''}>الملفات العائلية</option></select>
+    <label>نوع الملف</label><select id="i_ty"><option value="all" ${i.ty==='all'?'selected':''}>الكل (داخلي وخارجي)</option><option value="int" ${i.ty==='int'?'selected':''}>داخلي</option><option value="ext" ${i.ty==='ext'?'selected':''}>خارجي</option></select>
+    <button class="btn o" onclick="runInactive()">عرض الملفات غير المفعلة</button>
+    <div id="ires">${U.ih}</div>
+  </div>`;
+}
+async function runUpd(){
+  const g = id => en($('#'+id).value).trim();
+  const c = {no:g('u_no'), nid:g('u_nid'), name:g('u_name'), phone:g('u_ph')}; U.v = c; const el = $('#ures');
+  if(!c.no && !c.nid && !c.name && !c.phone){ el.innerHTML = '<p class="sm">يرجى إدخال معيار واحد على الأقل للبحث.</p>'; return; }
+  el.innerHTML = '<p class="sm">جارٍ البحث…</p>';
+  try{
+    const fs = await famSearch(c);
+    U.html = fs.length ? `<p class="sm">عدد الملفات: ${fs.length}. اضغط على الملف لفتحه وتعديله.</p>` + fs.map(r => card(r,'edit')).join('') : '<p class="sm">لا توجد بيانات لهذا البحث.</p>';
+    el.innerHTML = U.html;
+  }catch(e){ el.innerHTML = '<p class="sm">حدث خطأ: '+esc(e.message)+'</p>'; }
+}
+const cutoff = () => { const d = new Date(); d.setFullYear(d.getFullYear()-1); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const gap = lv => { const a = new Date(lv), b = new Date(); let m = (b.getFullYear()-a.getFullYear())*12 + b.getMonth()-a.getMonth(); if(b.getDate()<a.getDate()) m--; const y = Math.floor(m/12), r = m%12; return ((y ? y+' سنة' : '') + (y&&r ? ' و ' : '') + (r ? r+' شهر' : '')) || 'أقل من شهر'; };
+async function runInactive(){
+  const lvl = $('#i_lvl').value, ty = $('#i_ty').value, cut = cutoff(), el = $('#ires'); U.i = {lvl, ty};
+  el.innerHTML = '<p class="sm">جارٍ البحث…</p>';
+  try{
+    const snap = await db.collection('families').where(lvl==='fam' ? 'newestVisit' : 'oldestVisit', '<', cut).limit(500).get(), rows = [];
+    snap.docs.forEach(d => { const f = d.data(); if(ty!=='all' && f.type!==ty) return; const base = {fid:d.id, type:f.type, fno:f.no};
+      if(lvl==='fam') rows.push({...base, name:f.headName, phone:f.headPhone||'', lv:f.newestVisit, cnt:(f.members||[]).length});
+      else (f.members||[]).forEach(m => { const lv = last(m.visits); if(lv && lv < cut) rows.push({...base, mno:m.no, nid:m.nid||'', name:m.name, phone:m.phone||f.headPhone||'', lv}); });
+    });
+    rows.sort((a,b) => a.lv.localeCompare(b.lv));
+    const shown = rows.slice(0,300), tg = r => `<span class="tag ${r.type==='int'?'':'ext'}">${r.type==='int'?'داخلي':'خارجي'}</span> ${r.fno}`;
+    U.ih = rows.length ? `<p class="sm">عدد النتائج: ${rows.length}${rows.length>300?' (يُعرض أقدمها 300)':''}. اضغط على الصف لفتح الملف.</p><div class="tw"><table><thead><tr>${
+      lvl==='fam' ? '<th>رقم الملف العائلي</th><th>اسم رب الأسرة</th><th>رقم الهاتف</th><th>تاريخ آخر زيارة</th><th>مدة عدم الزيارة</th><th>عدد الأفراد المسجلين</th>'
+                  : '<th>رقم الملف العائلي</th><th>رقم الملف الفردي</th><th>الرقم القومي</th><th>الاسم رباعي</th><th>رقم الهاتف</th><th>تاريخ آخر زيارة</th><th>مدة عدم الزيارة</th>'
+    }</tr></thead><tbody>${shown.map(r => `<tr class="r" onclick="openFam('${r.fid}','edit')">${
+      lvl==='fam' ? `<td>${tg(r)}</td><td>${esc(r.name)}</td><td>${esc(r.phone||'—')}</td><td>${fmt(r.lv)}</td><td>${gap(r.lv)}</td><td>${r.cnt}</td>`
+                  : `<td>${tg(r)}</td><td>${r.mno}</td><td>${esc(r.nid||'—')}</td><td>${esc(r.name)}</td><td>${esc(r.phone||'—')}</td><td>${fmt(r.lv)}</td><td>${gap(r.lv)}</td>`
+    }</tr>`).join('')}</tbody></table></div>` : '<p class="sm">لا توجد ملفات غير مفعلة ضمن بيانات الزيارات المسجلة.</p><p class="sm">ملاحظة: الملفات التي لم تُسجَّل لها أي زيارة بعد لا تدخل في هذا البحث.</p>';
+    el.innerHTML = U.ih;
+  }catch(e){ el.innerHTML = '<p class="sm">حدث خطأ: '+esc(e.message)+'</p>'; }
 }
 
 // ===== عرض الملف (استعلام) =====
@@ -349,7 +400,7 @@ async function delMember(){
   closeMember(); viewEdit();
 }
 
-// ===== المزيد: نقل البيانات =====
+// ===== المزيد: استيراد وتصدير =====
 function viewMore(){
   V.innerHTML = `<div class="card"><div class="sm">تم تسجيل الدخول بالحساب</div><b>${esc(auth.currentUser.email)}</b><button class="btn gr" onclick="auth.signOut()">تسجيل الخروج</button></div>
   ${isAdmin() ? `<div class="card"><h4 style="margin-top:0">نقل البيانات من ملفات Excel (للمشرف)</h4>
