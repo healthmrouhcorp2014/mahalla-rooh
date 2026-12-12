@@ -42,12 +42,26 @@ nav button b{display:block;font-size:22px}nav button.on{color:var(--blue);font-w
 .hl{display:flex;gap:8px;justify-content:center}.hl img{height:46px;width:auto}
 .ttl{background:var(--blue);color:#fff;text-align:center;font-weight:700;font-size:16px;padding:10px 8px;margin:8px -10px 0}
 .tw{overflow-x:auto;background:#fff;border-radius:12px;box-shadow:0 1px 3px #0002}
-table{border-collapse:collapse;width:100%;min-width:880px;font-size:14px}
+table{border-collapse:collapse;width:100%;min-width:1000px;font-size:14px}
 th{background:var(--blue);color:#fff;padding:10px 8px;text-align:center;position:sticky;top:0;white-space:nowrap}
 td{padding:9px 8px;border-top:1px solid var(--line);text-align:center}
 tr.r{cursor:pointer}tr.r:active{background:#f1f3f4}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 pre{white-space:pre-wrap;font-size:13px;background:#fff;padding:10px;border-radius:10px;max-height:240px;overflow:auto}
+#pr{display:none}
+@page{size:A4 landscape;margin:10mm}
+@media print{
+  body>*:not(#pr){display:none!important}
+  body{padding:0;background:#fff}
+  #pr{display:block!important;color:#000}
+  #pr .ph{text-align:center;margin-bottom:8px;font-size:13px;line-height:1.8}
+  #pr .ph img{height:48px;margin:0 6px}
+  #pr table{min-width:0;width:100%;font-size:10px;box-shadow:none}
+  #pr thead{display:table-header-group}
+  #pr tr{page-break-inside:avoid}
+  #pr th{position:static;background:#1a73e8!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #pr th,#pr td{border:1px solid #888;padding:4px}
+}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -75,6 +89,7 @@ pre{white-space:pre-wrap;font-size:13px;background:#fff;padding:10px;border-radi
   </nav>
 </div>
 <div id="ov" hidden></div>
+<div id="pr"></div>
 <script>
 // ===== إعدادات Firebase =====
 const firebaseConfig = {
@@ -104,6 +119,8 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset()*60000).
 const fmt = d => d ? d.split('-').reverse().join('/') : '—';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 const last = a => (a||[]).map(x => x.d).filter(Boolean).sort().pop() || '';
+const lastX = a => (a||[]).filter(x=>x.d).sort((p,q)=>p.d.localeCompare(q.d)).pop() || null;
+const fmtX = o => !o ? '—' : o.mo ? o.d.slice(5,7)+'/'+o.d.slice(0,4) : fmt(o.d);
 const days = d => d ? (Date.now() - new Date(d)) / 864e5 : 9999;
 const isAdmin = () => ADMINS.includes((auth.currentUser?.email || '').toLowerCase());
 function toast(t){ const e = document.createElement('div'); e.id='toast'; e.textContent=t; document.body.appendChild(e); setTimeout(()=>e.remove(),2500); }
@@ -121,12 +138,30 @@ function derive(d){
   d.phones = [...new Set([d.headPhone, ...ms.map(m=>m.phone)].filter(Boolean))];
   d.vmonths = [...new Set(ms.map(m=>last(m.visits).slice(0,7)).filter(Boolean))];
   const lvs = ms.map(m=>last(m.visits)).filter(Boolean).sort();
+  const dz = [...new Set(ms.flatMap(m => (m.diseases||[]).map(x => x.name)))]; d.dis = dz; d.hasDis = dz.length>0;
   d.oldestVisit = lvs[0] || null; d.newestVisit = lvs[lvs.length-1] || null;
 }
 const blank = () => ({id:uid(),no:0,name:'',role:'',roleOther:'',nid:'',phone:'',visits:[],exams:[],diseases:[],cvisits:[]});
 const HDR = () => `<div class="hdr"><div class="hr"><div class="a">مديرية الشئون<br>الصحية بالغربية</div><div class="hl"><img src="moh.png" alt="" onerror="this.remove()"><img src="gharbia.png" alt="" onerror="this.remove()"><img src="phc.png" alt="" onerror="this.remove()"></div><div class="b">الإدارة الصحية<br>بطنطا ثان</div></div><div class="ttl">منظومة ملفات طب الأسرة بوحدة محلة روح</div></div>`;
 document.querySelectorAll('.hd').forEach(e => e.innerHTML = HDR());
 const roleName = m => m.role==='أخرى' ? (m.roleOther||'أخرى') : (m.role||'—');
+
+const NEEDTXT2 = NEEDTXT;
+const dzLine = d => (NEEDTXT2.includes(d.name) && d.detail ? d.name+' ('+d.detail+')' : d.name) + ' — ' + (d.kind||'') + (d.date ? ' — ' + fmt(d.date) : '');
+const tname = t => t==='int' ? 'داخلي' : 'خارجي';
+let RX = {};
+const exportBar = k => `<div class="two"><button class="btn gr" onclick="dlXlsx('${k}')">📊 تنزيل Excel</button><button class="btn gr" onclick="dlPdf('${k}')">📄 حفظ PDF</button></div>`;
+function dlXlsx(k){
+  const r = RX[k]; if(!r) return toast('لا توجد بيانات للتنزيل');
+  const ws = XLSX.utils.aoa_to_sheet([r.head, ...r.rows]); ws['!cols'] = r.head.map(() => ({wch:24}));
+  const wb = XLSX.utils.book_new(); wb.Workbook = {Views:[{RTL:true}]}; XLSX.utils.book_append_sheet(wb, ws, 'التقرير');
+  XLSX.writeFile(wb, r.file + '_' + today() + '.xlsx');
+}
+function dlPdf(k){
+  const r = RX[k]; if(!r) return toast('لا توجد بيانات للطباعة');
+  $('#pr').innerHTML = `<div class="ph"><div><img src="moh.png" alt="" onerror="this.remove()"><img src="gharbia.png" alt="" onerror="this.remove()"><img src="phc.png" alt="" onerror="this.remove()"></div><b>مديرية الشئون الصحية بالغربية — الإدارة الصحية بطنطا ثان</b><br><b>منظومة ملفات طب الأسرة بوحدة محلة روح</b><br>${esc(r.title)} — بتاريخ ${fmt(today())} — عدد الصفوف: ${r.rows.length}</div><table><thead><tr>${r.head.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${r.rows.map(x => `<tr>${x.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  setTimeout(() => window.print(), 300);
+}
 
 // ===== الدخول =====
 function login(){ auth.signInWithEmailAndPassword($('#em').value.trim(), $('#pw').value).catch(()=>$('#lerr').textContent='البريد الإلكتروني أو كلمة المرور غير صحيحة'); }
@@ -157,6 +192,8 @@ function viewQuery(){
   <label>رقم هاتف أحد أفراد الأسرة</label><input id="q_ph" inputmode="tel" value="${esc(v.phone||'')}">
   <label>تاريخ آخر زيارة: من</label><input id="q_from" type="date" value="${v.from||''}">
   <label>إلى</label><input id="q_to" type="date" value="${v.to||''}">
+  <label>المرض المزمن</label><select id="q_dis"><option value="">الكل</option><option value="*" ${v.dis==='*'?'selected':''}>أي مرض مزمن</option>${DIS.map(x=>`<option ${v.dis===x?'selected':''}>${x}</option>`).join('')}</select>
+  <label>نوع الحالة</label><select id="q_kind"><option value="">الكل</option><option ${v.kind==='مزمن'?'selected':''}>مزمن</option><option ${v.kind==='مكتشف'?'selected':''}>مكتشف</option></select>
   <button class="btn" onclick="runQuery()">بحث</button>
   <button class="btn gr" onclick="Q={v:{},html:''};viewQuery()">مسح الحقول</button></div>
   <div id="res">${Q.html}</div>`;
@@ -170,6 +207,7 @@ async function fetchDocs(c){
   else if(c.nid){ docs = (await col.where('nids','array-contains',c.nid).limit(50).get()).docs; }
   else if(words.length){ const key = words.reduce((a,b)=>b.length>a.length?b:a); docs = (await col.where('tokens','array-contains',key).limit(300).get()).docs; }
   else if(c.phone){ docs = (await col.where('phones','array-contains',c.phone).limit(300).get()).docs; }
+  else if(c.dis || c.kind){ docs = (c.dis && c.dis!=='*' ? await col.where('dis','array-contains',c.dis).limit(1000).get() : await col.where('hasDis','==',true).limit(1000).get()).docs; }
   else {
     const ms = monthsBetween(c.from || '2015-01', c.to || today()), seen = new Set();
     for(let i=0;i<ms.length;i+=30){ (await col.where('vmonths','array-contains-any',ms.slice(i,i+30)).limit(500).get()).docs.forEach(d => { if(!seen.has(d.id)){ seen.add(d.id); docs.push(d); } }); }
@@ -186,12 +224,13 @@ async function famSearch(c){
 }
 async function advSearch(c){
   const docs = await fetchDocs(c), words = wordsOf(c.name);
-  const rows = [], memberLevel = c.nid || c.phone || c.from || c.to;
-  const nameOk = s => !words.length || words.every(w => norm(s).split(' ').some(t => t.startsWith(w)));
+  const rows = [], memberLevel = c.nid || c.phone || c.from || c.to || c.dis || c.kind;
+  const nameOk = mkNameOk(words);
+  const disOk = m => (!c.dis && !c.kind) || (m.diseases||[]).some(d => (!c.dis || c.dis==='*' || d.name===c.dis) && (!c.kind || d.kind===c.kind));
   docs.forEach(d => {
     const f = d.data(), ms = f.members||[], base = {fid:d.id, type:f.type, fno:f.no};
     if(!ms.length){
-      if(!memberLevel && nameOk(f.headName)) rows.push({...base, mno:'—', nid:'', name:f.headName, phone:f.headPhone||'', own:false, lv:'', le:'', lc:'', inc:true});
+      if(!memberLevel && nameOk(f.headName)) rows.push({...base, mno:'—', nid:'', name:f.headName, phone:f.headPhone||'', own:false, lv:'', le:'', lc:null, dz:[], dzn:[], inc:true});
       return;
     }
     ms.forEach(m => {
@@ -200,21 +239,25 @@ async function advSearch(c){
       if(!nameOk(m.name)) return;
       if(c.phone && !(m.phone===c.phone || (!m.phone && f.headPhone===c.phone))) return;
       if((c.from||c.to) && (!lv || (c.from && lv<c.from) || (c.to && lv>c.to))) return;
-      rows.push({...base, mno:m.no, nid:m.nid||'', name:m.name, phone:m.phone||f.headPhone||'', own:!!m.phone, lv, le:last(m.exams), lc:last(m.cvisits), inc:false});
+      if(!disOk(m)) return;
+      rows.push({...base, mno:m.no, nid:m.nid||'', name:m.name, phone:m.phone||f.headPhone||'', own:!!m.phone, lv, le:last(m.exams), lc:lastX(m.cvisits), dz:(m.diseases||[]).map(dzLine), dzn:(m.diseases||[]).map(x=>x.name), inc:false});
     });
   });
   return rows.sort((a,b) => (a.type===b.type ? a.fno-b.fno : a.type==='int'?-1:1) || (a.mno-b.mno));
 }
+const QH = ['رقم الملف العائلي','رقم الملف الفردي','الرقم القومي','الاسم رباعي','رقم الهاتف','تاريخ آخر زيارة','تاريخ آخر فحص شامل','الأمراض المزمنة (النوع وتاريخ الاكتشاف)','تاريخ آخر زيارة لمبادرة الأمراض المزمنة'];
 async function runQuery(){
   const g = id => en($('#'+id).value).trim();
-  const c = {no:g('q_no'), nid:g('q_nid'), name:g('q_name'), phone:g('q_ph'), from:$('#q_from').value, to:$('#q_to').value};
+  const c = {no:g('q_no'), nid:g('q_nid'), name:g('q_name'), phone:g('q_ph'), from:$('#q_from').value, to:$('#q_to').value, dis:$('#q_dis').value, kind:$('#q_kind').value};
   Q.v = c; const el = $('#res');
-  if(!c.no && !c.nid && !c.name && !c.phone && !c.from && !c.to){ el.innerHTML = '<p class="sm">يرجى إدخال معيار واحد على الأقل للبحث.</p>'; return; }
+  if(!c.no && !c.nid && !c.name && !c.phone && !c.from && !c.to && !c.dis && !c.kind){ el.innerHTML = '<p class="sm">يرجى إدخال معيار واحد على الأقل للبحث.</p>'; return; }
   el.innerHTML = '<p class="sm">جارٍ البحث…</p>';
   try{
-    const rows = await advSearch(c), shown = rows.slice(0,200);
-    Q.html = rows.length ? `<p class="sm">عدد النتائج: ${rows.length}${rows.length>200?' (يُعرض أول 200)':''}</p><div class="tw"><table><thead><tr><th>رقم الملف العائلي</th><th>رقم الملف الفردي</th><th>الرقم القومي</th><th>الاسم رباعي</th><th>رقم الهاتف</th><th>تاريخ آخر زيارة</th><th>تاريخ آخر فحص شامل</th><th>تاريخ آخر زيارة لمبادرة الأمراض المزمنة</th></tr></thead><tbody>${
-      shown.map(r => `<tr class="r" onclick="openFam('${r.fid}','view')"><td><span class="tag ${r.type==='int'?'':'ext'}">${r.type==='int'?'داخلي':'خارجي'}</span> ${r.fno}</td><td>${r.mno}</td><td>${esc(r.nid||'—')}${r.inc?'<br><span class="tag warn">بيانات الأفراد غير مكتملة</span>':''}</td><td>${esc(r.name)}</td><td>${esc(r.phone||'—')}${r.phone&&!r.own&&!r.inc?'<br><span class="sm">(رب الأسرة)</span>':''}</td><td>${fmt(r.lv)}</td><td>${fmt(r.le)}</td><td>${fmt(r.lc)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="sm">لا توجد بيانات لهذا البحث.</p>';
+    const rows = await advSearch(c), shown = rows.slice(0,200); let sum = '';
+    if(c.dis || c.kind){ const cnt = {}; rows.forEach(r => r.dzn.forEach(n => cnt[n] = (cnt[n]||0)+1)); const ks = Object.keys(cnt); sum = `<p class="sm">عدد المرضى: ${rows.filter(r=>r.dz.length).length}${ks.length ? ' — ' + ks.map(n => n+': '+cnt[n]).join('، ') : ''}</p>`; }
+    RX.q = {title:'استعلام الملفات الطبية', file:'استعلام_الملفات', head:QH, rows: rows.map(r => [tname(r.type)+' '+r.fno, r.mno, r.nid||'', r.name, r.phone||'', fmt(r.lv), fmt(r.le), r.dz.join(' | ')||'—', fmtX(r.lc)])};
+    Q.html = rows.length ? `<p class="sm">عدد النتائج: ${rows.length}${rows.length>200?' (يُعرض أول 200، ويشمل التنزيل جميع النتائج)':''}</p>${sum}<div class="tw"><table><thead><tr>${QH.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${
+      shown.map(r => `<tr class="r" onclick="openFam('${r.fid}','view')"><td><span class="tag ${r.type==='int'?'':'ext'}">${tname(r.type)}</span> ${r.fno}</td><td>${r.mno}</td><td>${esc(r.nid||'—')}${r.inc?'<br><span class="tag warn">بيانات الأفراد غير مكتملة</span>':''}</td><td>${esc(r.name)}</td><td>${esc(r.phone||'—')}${r.phone&&!r.own&&!r.inc?'<br><span class="sm">(رب الأسرة)</span>':''}</td><td>${fmt(r.lv)}</td><td>${fmt(r.le)}</td><td>${r.dz.length ? r.dz.map(esc).join('<br>') : '—'}</td><td>${fmtX(r.lc)}</td></tr>`).join('')}</tbody></table></div>` + exportBar('q') : '<p class="sm">لا توجد بيانات لهذا البحث.</p>';
     el.innerHTML = Q.html;
   }catch(e){ el.innerHTML = '<p class="sm">حدث خطأ: '+esc(e.message)+'</p>'; }
 }
@@ -268,14 +311,15 @@ async function runInactive(){
       else (f.members||[]).forEach(m => { const lv = last(m.visits); if(lv && lv < cut) rows.push({...base, mno:m.no, nid:m.nid||'', name:m.name, phone:m.phone||f.headPhone||'', lv}); });
     });
     rows.sort((a,b) => a.lv.localeCompare(b.lv));
-    const shown = rows.slice(0,300), tg = r => `<span class="tag ${r.type==='int'?'':'ext'}">${r.type==='int'?'داخلي':'خارجي'}</span> ${r.fno}`;
-    U.ih = rows.length ? `<p class="sm">عدد النتائج: ${rows.length}${rows.length>300?' (يُعرض أقدمها 300)':''}. اضغط على الصف لفتح الملف.</p><div class="tw"><table><thead><tr>${
-      lvl==='fam' ? '<th>رقم الملف العائلي</th><th>اسم رب الأسرة</th><th>رقم الهاتف</th><th>تاريخ آخر زيارة</th><th>مدة عدم الزيارة</th><th>عدد الأفراد المسجلين</th>'
-                  : '<th>رقم الملف العائلي</th><th>رقم الملف الفردي</th><th>الرقم القومي</th><th>الاسم رباعي</th><th>رقم الهاتف</th><th>تاريخ آخر زيارة</th><th>مدة عدم الزيارة</th>'
-    }</tr></thead><tbody>${shown.map(r => `<tr class="r" onclick="openFam('${r.fid}','edit')">${
+    const shown = rows.slice(0,300), tg = r => `<span class="tag ${r.type==='int'?'':'ext'}">${tname(r.type)}</span> ${r.fno}`;
+    const head = lvl==='fam' ? ['رقم الملف العائلي','اسم رب الأسرة','رقم الهاتف','تاريخ آخر زيارة','مدة عدم الزيارة','عدد الأفراد المسجلين']
+                             : ['رقم الملف العائلي','رقم الملف الفردي','الرقم القومي','الاسم رباعي','رقم الهاتف','تاريخ آخر زيارة','مدة عدم الزيارة'];
+    const pl = r => lvl==='fam' ? [tname(r.type)+' '+r.fno, r.name, r.phone||'—', fmt(r.lv), gap(r.lv), r.cnt] : [tname(r.type)+' '+r.fno, r.mno, r.nid||'—', r.name, r.phone||'—', fmt(r.lv), gap(r.lv)];
+    RX.i = {title:'الملفات غير المفعلة — ' + (lvl==='fam' ? 'الملفات العائلية' : 'أفراد الأسر') + ' — ' + ({all:'داخلي وخارجي', int:'داخلي', ext:'خارجي'})[ty], file:'الملفات_غير_المفعلة', head, rows: rows.map(pl)};
+    U.ih = rows.length ? `<p class="sm">عدد النتائج: ${rows.length}${rows.length>300?' (يُعرض أقدمها 300، ويشمل التنزيل جميع النتائج)':''}. اضغط على الصف لفتح الملف.</p><div class="tw"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${shown.map(r => `<tr class="r" onclick="openFam('${r.fid}','edit')">${
       lvl==='fam' ? `<td>${tg(r)}</td><td>${esc(r.name)}</td><td>${esc(r.phone||'—')}</td><td>${fmt(r.lv)}</td><td>${gap(r.lv)}</td><td>${r.cnt}</td>`
                   : `<td>${tg(r)}</td><td>${r.mno}</td><td>${esc(r.nid||'—')}</td><td>${esc(r.name)}</td><td>${esc(r.phone||'—')}</td><td>${fmt(r.lv)}</td><td>${gap(r.lv)}</td>`
-    }</tr>`).join('')}</tbody></table></div>` : '<p class="sm">لا توجد ملفات غير مفعلة ضمن بيانات الزيارات المسجلة.</p><p class="sm">ملاحظة: الملفات التي لم تُسجَّل لها أي زيارة بعد لا تدخل في هذا البحث.</p>';
+    }</tr>`).join('')}</tbody></table></div>` + exportBar('i') : '<p class="sm">لا توجد ملفات غير مفعلة ضمن بيانات الزيارات المسجلة.</p><p class="sm">ملاحظة: الملفات التي لم تُسجَّل لها أي زيارة بعد لا تدخل في هذا البحث.</p>';
     el.innerHTML = U.ih;
   }catch(e){ el.innerHTML = '<p class="sm">حدث خطأ: '+esc(e.message)+'</p>'; }
 }
@@ -283,11 +327,11 @@ async function runInactive(){
 // ===== عرض الملف (استعلام) =====
 const od = d => !d ? '<span class="tag warn">لم يُسجل</span>' : days(d)>365 ? '<span class="tag warn">متأخر</span>' : '';
 function memSum(m){
-  const g = parseNid(m.nid), lv = last(m.visits), le = last(m.exams), lc = last(m.cvisits);
+  const g = parseNid(m.nid), lv = last(m.visits), le = last(m.exams), lc = lastX(m.cvisits);
   return `<div class="mem"><b>${esc(m.name)}</b> <span class="tag">${esc(roleName(m))}</span> ${g?`<span class="tag">${g.gender} · ${g.age} سنة</span>`:'<span class="tag warn">الرقم القومي غير مكتمل</span>'}
   <div class="sm">الرقم القومي: ${esc(m.nid||'—')}${m.phone?' · 📞 '+esc(m.phone):''}</div>
   <div class="sm">آخر زيارة: ${fmt(lv)} ${od(lv)}</div><div class="sm">آخر فحص شامل: ${fmt(le)} ${od(le)}</div>
-  ${(m.diseases||[]).length ? `<div class="sm">${m.diseases.map(d=>`<span class="tag red">${esc(d.name==='ضغط + سكر'||!NEEDTXT.includes(d.name)?d.name:d.name+(d.detail?': '+d.detail:''))} (${d.kind||''}${d.date?' '+fmt(d.date):''})</span>`).join(' ')}</div><div class="sm">آخر زيارة لمبادرة الأمراض المزمنة: ${fmt(lc)}</div>` : ''}</div>`;
+  ${(m.diseases||[]).length ? `<div class="sm"><b>الأمراض المزمنة:</b></div>${m.diseases.map(d=>`<div class="sm">• ${esc(dzLine(d))}</div>`).join('')}<div class="sm">آخر تحديث (آخر زيارة لمبادرة الأمراض المزمنة): ${fmtX(lc)}</div>` : ''}</div>`;
 }
 function viewFam(){
   const f = F;
@@ -355,7 +399,7 @@ function openMember(i){
 }
 function closeMember(){ $('#ov').hidden = true; $('#ov').innerHTML = ''; }
 function logHTML(k, title, btn, note){
-  return `<h4>${title}</h4>` + (M[k].length ? M[k].map((x,i) => `<div class="lg"><input type="date" value="${x.d||''}" onchange="M.${k}[${i}].d=this.value">${note?`<input placeholder="ملاحظة" value="${esc(x.note||'')}" oninput="M.${k}[${i}].note=this.value">`:''}<button class="ic" onclick="M.${k}.splice(${i},1);paintM()">🗑</button></div>`).join('') : '<p class="sm">لا توجد بيانات</p>')
+  return `<h4>${title}</h4>` + (M[k].length ? M[k].map((x,i) => `<div class="lg">${x.mo?`<span class="tag">شهري ×${x.n||1}</span>`:''}<input type="date" value="${x.d||''}" onchange="M.${k}[${i}].d=this.value;delete M.${k}[${i}].mo">${note?`<input placeholder="ملاحظة" value="${esc(x.note||'')}" oninput="M.${k}[${i}].note=this.value">`:''}<button class="ic" onclick="M.${k}.splice(${i},1);paintM()">🗑</button></div>`).join('') : '<p class="sm">لا توجد بيانات</p>')
     + `<button class="btn g s" onclick="M.${k}.push({d:today(),note:'',by:auth.currentUser.email});paintM()">${btn}</button>`;
 }
 function paintM(){
@@ -429,37 +473,57 @@ async function importFamilies(inp){
   await db.doc('meta/counters').set(mx, {merge:true}); log('✅ اكتمل الرفع. أعلى رقم داخلي: ' + mx.int + ' / أعلى رقم خارجي: ' + mx.ext);
 }
 const COLS = {7:'ضغط',8:'سكر',9:'ضغط + سكر',10:'أمراض قلب',11:'أمراض صدر',12:'أمراض كلى وجهاز بولي',13:'أمراض كبد',14:'أمراض عصبية وعقلية'};
+const MON = {'يناير':1,'فبراير':2,'مارس':3,'ابريل':4,'مايو':5,'يونيو':6,'يوليو':7,'اغسطس':8,'ستمبر':9,'سبتمبر':9,'اكتوبر':10,'نوفمبر':11,'ديسمبر':12};
+const monNo = s => MON[norm(String(s||''))] || 0;
 async function importPatients(inp){
   const f = inp.files[0]; inp.value=''; if(!f || !confirm('هل تريد رفع سجل المرضى؟ (الملفات غير الموجودة في قيد الأسر ستُعرض في قائمة للمراجعة)')) return;
-  const wb = await readWB(f), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:''}), by = {};
+  const wb = await readWB(f), sn = wb.SheetNames.map(n => [n, wb.Sheets[n]['!ref'] ? XLSX.utils.decode_range(wb.Sheets[n]['!ref']).e.r : 0]).sort((a,b) => b[1]-a[1])[0][0];
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header:1, defval:''}), by = {}, noDate = [], bad = [];
+  const mi = rows.findIndex(r => r.slice(19).some(c => monNo(c))), cols = [];
+  if(mi >= 0){
+    const yr = rows.slice(0, mi+1).reverse().find(r => r.slice(19).some(c => typeof c==='number' && c>=2000 && c<=2100)) || [];
+    let y = 0; for(let c=19; c<rows[mi].length; c++){ if(typeof yr[c]==='number') y = yr[c]; const m = monNo(rows[mi][c]); if(m && y) cols.push({c, ym: y + '-' + String(m).padStart(2,'0') + '-01'}); }
+  }
+  log('أعمدة الأشهر المقروءة: ' + cols.length);
   rows.forEach(r => {
     if(typeof r[0]!=='number' || !r[1] || !r[4]) return;
+    const raw = en(String(r[4])).trim(), ext = raw.includes('خ'), no = parseInt(raw.replace(/\D/g,'')), name = String(r[1]).trim();
+    if(!no){ bad.push(name); return; }
     const kind = String(r[5]).includes('مكتشف') ? 'مكتشف' : 'مزمن', dt = isoD(r[6]), ds = [];
+    if(!dt) noDate.push(name);
     for(const c in COLS) if(String(r[c]).includes('✓')) ds.push({name:COLS[c], kind, date:dt, detail:''});
-    [[15,'أنيميا'],[16,'إعاقة'],[17,'أخرى']].forEach(([c,n]) => { const v = String(r[c]).trim(); if(v && !v.includes('✗')) ds.push({name:n, kind, date:dt, detail:v}); });
-    (by['D-'+parseInt(r[4])] = by['D-'+parseInt(r[4])] || []).push({no:parseInt(r[3])||0, name:String(r[1]).trim(), ds});
+    [[15,'أنيميا'],[16,'إعاقة'],[17,'أخرى']].forEach(([c,n]) => { const v = String(r[c]).trim(); if(v && !v.includes('✗')) ds.push({name:n, kind, date:dt, detail: v.replace(/[✓✔]/g,'').trim() || (n==='أنيميا' ? String(r[18]||'').trim() : '')}); });
+    const cv = cols.filter(x => +r[x.c] > 0).map(x => ({d:x.ym, mo:1, n:+r[x.c], note:'تردد شهري', by:'استيراد'}));
+    const key = (ext ? 'K-' : 'D-') + no;
+    (by[key] = by[key] || []).push({no:parseInt(r[3])||0, name, ds, cv});
   });
-  const keys = Object.keys(by), missing = []; let ok = 0;
+  const keys = Object.keys(by), missing = [], errs = []; let ok = 0, nd = 0, nv = 0;
   log('عدد الملفات: ' + keys.length);
   for(const k of keys){
     try{
       await txFam(k, d => by[k].forEach(it => {
         let m = d.members.find(x => norm(x.name)===norm(it.name));
         if(!m){ m = blank(); m.name = it.name; m.no = d.members.some(x=>x.no===it.no) || !it.no ? Math.max(0,...d.members.map(x=>x.no||0))+1 : it.no; d.members.push(m); }
-        it.ds.forEach(x => { if(!m.diseases.some(y => y.name===x.name)) m.diseases.push(x); });
+        m.diseases = m.diseases||[]; m.cvisits = m.cvisits||[];
+        it.ds.forEach(x => { if(!m.diseases.some(y => y.name===x.name)){ m.diseases.push(x); nd++; } });
+        it.cv.forEach(x => { if(!m.cvisits.some(y => y.d===x.d)){ m.cvisits.push(x); nv++; } });
         d.memberCount = Math.max(d.memberCount||0, d.members.length);
       }));
       ok++; if(ok%25===0) log('تم ' + ok + ' / ' + keys.length);
-    }catch(e){ missing.push(k.slice(2)); }
+    }catch(e){ if(String(e.message||e).includes('غير موجود')) missing.push((k[0]==='K' ? 'خارجي ' : 'داخلي ') + k.slice(2) + ' (' + by[k].map(x=>x.name).join('، ') + ')'); else errs.push(k + ': ' + (e.message||e)); }
   }
-  log('✅ تم تسجيل ' + ok + ' ملف.'); if(missing.length) log('⚠️ أرقام ملفات غير موجودة في قيد الأسر الداخلي (يرجى مراجعتها):\n' + missing.join('، '));
+  log('✅ تم تسجيل ' + ok + ' ملف، و' + nd + ' مرضًا، و' + nv + ' تردّدًا شهريًا.');
+  if(missing.length) log('⚠️ ملفات غير موجودة في قيد الأسر (يرجى مراجعتها):\n' + missing.join('\n'));
+  if(noDate.length) log('⚠️ تاريخ الاكتشاف غير صحيح أو غير مكتوب (يرجى استكماله من الملف):\n' + noDate.join('\n'));
+  if(bad.length) log('⚠️ رقم ملف غير مقروء:\n' + bad.join('\n'));
+  if(errs.length) log('⚠️ أخطاء:\n' + errs.join('\n'));
 }
 async function exportXlsx(){
   log('جارٍ تجميع البيانات…'); const s = await db.collection('families').get(), A = [], P = [];
   s.forEach(d => { const f = d.data(), t = f.type==='int' ? 'داخلي' : 'خارجي';
     A.push({'النوع':t,'رقم الملف':f.no,'الاسم':f.headName,'تاريخ الإنشاء':f.created||'','رقم الهاتف':f.headPhone||'','عدد الأفراد':f.memberCount||'','المسجل':(f.members||[]).length});
     (f.members||[]).forEach(m => { const g = parseNid(m.nid)||{};
-      P.push({'النوع':t,'رقم الملف':f.no,'اسم الأسرة':f.headName,'رقم الفرد':m.no,'الاسم':m.name,'الدور':roleName(m),'الرقم القومي':m.nid||'','النوع (ذكر/أنثى)':g.gender||'','السن':g.age??'','رقم الهاتف':m.phone||'','آخر زيارة':last(m.visits),'آخر فحص شامل':last(m.exams),'آخر زيارة لمبادرة الأمراض المزمنة':last(m.cvisits),'الأمراض':(m.diseases||[]).map(x=>x.name+(x.detail?'('+x.detail+')':'')+' - '+x.kind).join(' | ')}); }); });
+      P.push({'النوع':t,'رقم الملف':f.no,'اسم الأسرة':f.headName,'رقم الفرد':m.no,'الاسم':m.name,'الدور':roleName(m),'الرقم القومي':m.nid||'','النوع (ذكر/أنثى)':g.gender||'','السن':g.age??'','رقم الهاتف':m.phone||'','آخر زيارة':last(m.visits),'آخر فحص شامل':last(m.exams),'آخر زيارة لمبادرة الأمراض المزمنة':fmtX(lastX(m.cvisits)),'الأمراض':(m.diseases||[]).map(x=>x.name+(x.detail?'('+x.detail+')':'')+' - '+x.kind).join(' | ')}); }); });
   const wb = XLSX.utils.book_new(); wb.Workbook = {Views:[{RTL:true}]};
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(A), 'الأسر'); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(P), 'الأفراد');
   XLSX.writeFile(wb, 'محلة_روح_' + today() + '.xlsx'); log('✅ تم تنزيل الملف');
