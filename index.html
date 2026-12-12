@@ -366,7 +366,7 @@ function viewEdit(){
   <label>تاريخ إنشاء الملف (إجباري)</label><input id="cd" type="date" value="${f.created||''}">
   <label>${ext?'اسم المريض بالكامل':'اسم رب الأسرة بالكامل'} (إجباري)</label><input id="hn" value="${esc(f.headName)}">
   <label>${ext?'رقم هاتف المريض':'رقم هاتف رب الأسرة (ينوب عن الأسرة كلها)'} (إجباري)</label><input id="hp" inputmode="tel" maxlength="11" value="${esc(f.headPhone||'')}">
-  ${ext ? `<label>الرقم القومي للمريض (إجباري)</label><input id="pn" inputmode="numeric" maxlength="14" value="${esc((f.members[0]||{}).nid||'')}" oninput="this.value=en(this.value);const x=parseNid(this.value);$('#pni').textContent=x?(x.gender+' · '+x.age+' سنة'):''"><div class="sm" id="pni">${(()=>{const x=parseNid((f.members[0]||{}).nid);return x?x.gender+' · '+x.age+' سنة':''})()}</div><p class="sm">الملف الخارجي لشخص واحد، وعند إضافة فرد آخر يتحول إلى ملف عائلي داخلي.</p>` : `<label>عدد أفراد الأسرة (إجباري)</label><input id="cnt" inputmode="numeric" value="${f.cntOk ? f.memberCount : ''}">`}
+  ${ext ? `<label>الرقم القومي للمريض (إجباري)</label><input id="pn" inputmode="numeric" maxlength="14" value="${esc((f.members[0]||{}).nid||'')}" oninput="this.value=en(this.value);const x=parseNid(this.value);$('#pni').textContent=x?(x.gender+' · '+x.age+' سنة'):''"><div class="sm" id="pni">${(()=>{const x=parseNid((f.members[0]||{}).nid);return x?x.gender+' · '+x.age+' سنة':''})()}</div>` : `<label>عدد أفراد الأسرة (إجباري)</label><input id="cnt" inputmode="numeric" value="${f.cntOk ? f.memberCount : ''}">`}
   ${f.id ? `<div class="sm">المسجل: ${f.members.length} من ${f.cntOk ? f.memberCount : '—'} ${compTag(isComp(f))}</div>` : ''}
   <button class="btn" onclick="saveInfo()">${f.id?'حفظ البيانات':'إنشاء الملف'}</button></div>
   ${f.id ? `<h4>الأفراد</h4>
@@ -579,4 +579,4 @@ async function exportXlsx(){
 }
 </script>
 </body>
-  </html>
+</html>
